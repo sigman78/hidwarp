@@ -53,7 +53,7 @@ make cli
 cli/target/release/hidwarp pair 1 --label laptop
 ```
 
-Tray app on Windows (Rust with the MSVC toolchain):
+Tray app on Windows (Rust):
 
 ```powershell
 cd tray; cargo build --release
