@@ -23,7 +23,7 @@ bootloader by itself, hold **BOOT**, tap **RESET**, then release BOOT.
 | option | default | notes |
 |---|---|---|
 | `BLEKBD_LED_GPIO` | 8 | WS2812 data pin. GPIO8 on DevKitC-1/M-1, the "Super Mini" and Waveshare C6-Zero. `-1` = none |
-| `BLEKBD_LED_RGB_ORDER` | off | turn on if red and green look swapped |
+| `BLEKBD_LED_RGB_ORDER` | off (on in `sdkconfig.defaults` for the board under test) | turn on if red and green look swapped; check with green (profile 2), not blue |
 | `BLEKBD_BUTTON_GPIO` | 9 | BOOT button. Short press: next profile. Hold 3 s: pair the active profile, which **drops that profile's current bond** |
 | `BLEKBD_USB_VID` / `PID` | 0x303A / 0x4B42 | reported in the BLE PnP ID. Choose your own IDs before distributing |
 

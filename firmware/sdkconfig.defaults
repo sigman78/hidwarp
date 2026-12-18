@@ -31,3 +31,7 @@ CONFIG_LOG_DEFAULT_LEVEL_INFO=y
 CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=4096
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# --- board: ESP32-C6FH8 mini (see docs/hardware-bringup.md)
+# Its RGB LED takes R,G,B byte order: with spec WS2812 timing, a GRB green frame shows red.
+CONFIG_BLEKBD_LED_RGB_ORDER=y

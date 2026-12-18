@@ -19,14 +19,14 @@ RGB LED.
 |---|---|---|
 | Plug in, run `lsusb` / Device Manager | `303A:1001` "USB JTAG/serial debug unit" → `/dev/ttyACM*` / `COMx` | ✅ Linux: `/dev/ttyACM0` (2026-12-17) |
 | `make flash PORT=…` | flash OK. If not, hold BOOT, tap RESET, release BOOT, retry | ✅ auto-reset worked, no buttons needed |
-| After reset, the LED | half-brightness blue (profile 1, idle) | ✅ GPIO8, GRB order correct |
+| After reset, the LED | half-brightness blue (profile 1, idle) | ✅ GPIO8 (blue looks the same in either byte order; see the LED colour row) |
 | `blekbd status` | `profile 1 IDLE`, three empty profiles with distinct identities | ✅ auto-detected the port; identities C9:FA:55:8B:A6:5C / C4:FA:5A:73:A5:07 / FF:FA:5F:5B:A3:B2 |
 | `blekbd ping -n 100` | low latency | ✅ Linux: min 0.15, avg 0.19, max 0.24 ms. Windows 10: 500 pings, min 0.14, avg 0.21, max 0.30 ms, after the switch to overlapped I/O. With `serialport`'s synchronous handle it was avg 88, max 249 ms |
 | **Port open must not reset the chip.** The port is exclusive, so you can't monitor and run commands at once. Instead: `pair 1 -t 40`, then run `status` several times | the pairing window survives and its countdown continues | ✅ Linux: 28 → 27 → 26 s across 3 reopens. ✅ Windows 10 (COM4, 2026-12-18): `monitor` after open shows no `device booted`, and repeated `status` keeps the link state |
 | Advertisement from another machine while pairing (`bluetoothctl scan le`) | "blekbd" at profile 1's identity | ✅ `C9:FA:55:8B:A6:5C blekbd`, RSSI −30 dBm |
 | `blekbd monitor`, then tap RESET | `device booted` and log lines appear; the CLI resynchronises after the ROM text | |
-| LED colour | blue for profile 1. If it's red or green, set `BLEKBD_LED_RGB_ORDER` | |
-| BOOT short press | profile cycles 1 → 2 → 3; colours blue → green → magenta | ✅ the BOOT button cycles blue → green → magenta. Two bugs found and fixed: (1) colours were indistinguishable at the old 1/8 idle brightness; (2) the LED did not repaint on an IDLE → IDLE profile switch, so it only changed after a RESET. The core test now covers that case |
+| LED colour order | profile 2 (READY or IDLE) shows green. Blue can't tell the orders apart; green can. If green shows red, set `BLEKBD_LED_RGB_ORDER` | ✅ this board's LED takes **RGB** order: a GRB green frame showed red, even with timing to the WS2812B datasheet. `BLEKBD_LED_RGB_ORDER=y` is now in `sdkconfig.defaults`; green confirmed (2026-12-18) |
+| BOOT short press | profile cycles 1 → 2 → 3; colours blue → green → magenta | ✅ the BOOT button cycles the profiles. Each colour confirmed on its own with `blekbd select` after the RGB-order fix (2026-12-18): 1 blue, 2 green, 3 magenta. Two bugs found and fixed: (1) colours were indistinguishable at the old 1/8 idle brightness; (2) the LED did not repaint on an IDLE → IDLE profile switch, so it only changed after a RESET. The core test now covers that case |
 | BOOT held 3 s | pairing window opens on the active profile and the LED blinks fast. **This drops the profile's bond** | |
 
 ## 2. Pairing (per host OS)
