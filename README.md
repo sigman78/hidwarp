@@ -15,17 +15,20 @@ installed on the hosts.
 
 ## Features
 
-* **Switch with one key:** tap Right Ctrl to toggle between Windows and the last host;
-  Right Ctrl+1/2/3 picks a host, Right Ctrl+0 goes back to Windows.
-* **Keys map by position:** the host's own layout applies. Media keys work too.
-* **Hard to type into the wrong machine:** tray icon and on-screen indicator in the host's
-  colour, a banner on every switch, and Caps Lock mirrored to the PC's keyboard LED.
-* **Keys are never lost:** if the device or host goes away, keys go back to Windows at once.
-  Keys typed during a switch are queued until the host is ready.
-* **Three pairing profiles,** each with its own BLE identity. Pairing happens only in an
+* ⌨️ **Switch with one key:**
+
+  | keys | action |
+  |---|---|
+  | tap <kbd>Right Ctrl</kbd> | toggle between Windows and the last host |
+  | <kbd>Right Ctrl</kbd> + <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | type on host 1, 2 or 3 |
+  | <kbd>Right Ctrl</kbd> + <kbd>0</kbd> | back to Windows |
+
+* 🌐 **Keys map by position:** the host's own layout applies. Media keys work too.
+* 🔗 **Three pairing profiles,** each with its own BLE identity. Pairing happens only in an
   explicit window, with passkey entry or Just Works, from the tray app.
-* **Status LED** on the board: colour = profile (blue, green, magenta), pattern = link state,
-  red = error. The BOOT button switches or pairs profiles.
+* 💡 **Status LED** on the board: the colour shows the profile (🔵 1, 🟢 2, 🟣 3), the
+  pattern shows the link state, and 🔴 means an error. The <kbd>BOOT</kbd> button switches
+  or pairs profiles.
 
 ## Components
 
@@ -44,13 +47,11 @@ Firmware and CLI on Linux ([setup](docs/setup.md)):
 
 ```bash
 tools/setup.sh && . tools/env.sh   # repo-local ESP-IDF + uv in .sdk/
-make test                          # C core, vectors, CLI ↔ simulator
+make test                          # host-side tests
 make fw && make flash
 make cli
 cli/target/release/hidwarp pair 1 --label laptop
 ```
-
-No board? `make sim` runs the firmware core behind a PTY that the CLI can open.
 
 Tray app on Windows (Rust with the MSVC toolchain):
 
