@@ -1,0 +1,48 @@
+# Development setup
+
+All toolchains live in `.sdk/` inside the repo (gitignored), so nothing is installed
+system-wide:
+
+| tool | location | version |
+|---|---|---|
+| ESP-IDF | `.sdk/esp-idf` | **v6.0.3** (`IDF_VERSION` in `tools/setup.sh`) |
+| ESP-IDF tools (RISC-V GCC 15.2, OpenOCD, Python venv, …) | `.sdk/espressif` (`IDF_TOOLS_PATH`) | as pinned by IDF |
+| uv | `.sdk/bin/uv` | latest at install time |
+| Python for IDF | uv-managed CPython 3.12 in `.sdk/python`, linked as `.sdk/bin/python3` | 3.12 |
+| Rust | user's rustup (`~/.cargo`) | stable (1.100 used) |
+| CMake, GCC (host tests) | system | CMake ≥ 3.16 |
+
+## Linux
+
+```bash
+tools/setup.sh          # ~10 min, ~4 GB: uv, Python, ESP-IDF + esp32c6 tools
+. tools/env.sh          # per shell: PATH, IDF_PATH, IDF_TOOLS_PATH, idf.py
+make test
+make fw
+```
+
+The system Python on Ubuntu lacks `venv`/`ensurepip`, which is why IDF gets a uv-managed
+Python.
+
+**Serial access.** To open `/dev/ttyACM*` without root, add yourself to `dialout` (Debian or
+Ubuntu) or `uucp` (Arch), then log out and back in:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+## Windows (CLI only)
+
+* Install Rust (MSVC toolchain), then `cd cli && cargo build --release`.
+* The ESP32-C6 USB Serial/JTAG uses the built-in Windows CDC driver and shows up as a COM
+  port.
+* For firmware work on Windows, use the ESP-IDF Windows installer (v6.0.x), or build on
+  Linux and flash with `esptool` / `idf.py -p COMx flash`.
+
+## Python scripts
+
+Repo scripts carry inline metadata (PEP 723) and run through uv:
+
+```bash
+.sdk/bin/uv run proto/blekbd_proto.py check
+```
