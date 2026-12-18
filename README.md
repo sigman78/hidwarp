@@ -6,14 +6,12 @@ An ESP32-C6 appears as an ordinary Bluetooth LE keyboard on up to three hosts. A
 the PC captures the keyboard and forwards it over USB to whichever host you pick. Nothing is
 installed on the hosts.
 
-```mermaid
-flowchart LR
-    kbd["Keyboard"] --> pc["Windows PC<br/>hidwarp-tray"]
-    pc -- "USB serial" --> dev["ESP32-C6<br/>HIDWarp firmware"]
-    dev -. "BLE HID" .-> h1["Host 1"]
-    dev -.-> h2["Host 2"]
-    dev -.-> h3["Host 3"]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
+    <img alt="Keyboard → Windows PC (hidwarp-tray) → USB → ESP32-C6 (HIDWarp) → BLE → hosts 1, 2, 3" src="docs/img/architecture-light.svg">
+  </picture>
+</p>
 
 ## Features
 
@@ -60,10 +58,3 @@ Tray app on Windows (Rust with the MSVC toolchain):
 cd tray; cargo build --release
 .\target\release\hidwarp-tray.exe --port COM5   # your port; remembered
 ```
-
-## Not done yet
-
-* Keep all three hosts connected for instant switching (one advertising set per identity).
-* Mouse forwarding.
-* Firmware update through the CLI (`idf.py flash` works over the same cable today).
-* Hosts not tried yet: Windows, macOS, iOS.

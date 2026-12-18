@@ -1,0 +1,8 @@
+%% Source of architecture-{light,dark}.svg. Regenerate with mermaid-cli:
+%%   mmdc -t default|dark -b transparent -c {"flowchart":{"htmlLabels":false}} -i architecture.mmd -o architecture-light|dark.svg
+flowchart LR
+    kbd["Keyboard"] --> pc["Windows PC<br/>hidwarp-tray"]
+    pc -- "USB" --> dev["ESP32-C6<br/>HIDWarp"]
+    dev -. "BLE" .-> h1["Host 1"]
+    dev -. "BLE" .-> h2["Host 2"]
+    dev -. "BLE" .-> h3["Host 3"]
