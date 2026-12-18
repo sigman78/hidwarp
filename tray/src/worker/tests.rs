@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use blekbd::device::Device;
-use blekbd::proto::{self, Deframer, encode_frame, evt, req};
+use hidwarp::device::Device;
+use hidwarp::proto::{self, Deframer, encode_frame, evt, req};
 
 use super::*;
 
@@ -131,7 +131,7 @@ impl Fake {
             match ty {
                 req::HELLO => {
                     let mut r = vec![0, 1, 0, 3];
-                    for s in ["fake-1", "blekbd"] {
+                    for s in ["fake-1", "HIDWarp"] {
                         r.push(s.len() as u8);
                         r.extend_from_slice(s.as_bytes());
                     }
@@ -371,7 +371,7 @@ fn unplug_goes_local_then_reconnects() {
     r.fake.unplug();
     r.tx.send(Msg::Report([0, 0, 4, 0, 0, 0, 0, 0])).unwrap();
     r.wait("local", || r.mode() == Mode::Local);
-    r.wait("notified", || r.notes().contains(&"blekbd disconnected".to_string()));
+    r.wait("notified", || r.notes().contains(&"HIDWarp disconnected".to_string()));
     r.wait("searching", || r.snapshot().is_some_and(|s| matches!(s.conn, Conn::Searching(_))));
     r.fake.0.lock().unwrap().plugged = true;
     r.wait("reconnected", || r.snapshot().is_some_and(|s| matches!(s.conn, Conn::Connected { .. })));

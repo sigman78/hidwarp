@@ -1,4 +1,4 @@
-/* blekbd firmware entry: wires the portable core to USB Serial/JTAG, NimBLE, LED, button
+/* HIDWarp firmware entry: wires the portable core to USB Serial/JTAG, NimBLE, LED, button
  * and NVS. All core calls happen in core_task; other tasks only post messages. */
 #include <stdio.h>
 #include <string.h>

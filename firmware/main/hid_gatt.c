@@ -170,9 +170,9 @@ static int access_cb(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *
     case A_REF_CONSUMER_IN:
         return append(ctxt, ref_consumer_in, 2);
     case A_MANUFACTURER:
-        return append(ctxt, "blekbd", 6);
+        return append(ctxt, "HIDWarp", 7);
     case A_PNP_ID: {
-        const uint16_t vid = CONFIG_BLEKBD_USB_VID, pid = CONFIG_BLEKBD_USB_PID, ver = 0x0100;
+        const uint16_t vid = CONFIG_HIDWARP_USB_VID, pid = CONFIG_HIDWARP_USB_PID, ver = 0x0100;
         const uint8_t pnp[7] = {0x02, vid & 0xFF, vid >> 8, pid & 0xFF, pid >> 8,
                                 ver & 0xFF, ver >> 8};
         return append(ctxt, pnp, sizeof(pnp));

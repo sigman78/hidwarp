@@ -60,14 +60,14 @@ fn icon_image(size: usize) -> Vec<u8> {
 }
 
 fn main() {
-    println!("cargo:rerun-if-changed=blekbd-tray.manifest");
+    println!("cargo:rerun-if-changed=hidwarp-tray.manifest");
     println!("cargo:rerun-if-changed=src/icon.rs");
     let target = std::env::var("TARGET").unwrap_or_default();
     if !target.contains("windows-msvc") {
         return;
     }
     let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let manifest = std::fs::read(dir.join("blekbd-tray.manifest")).unwrap();
+    let manifest = std::fs::read(dir.join("hidwarp-tray.manifest")).unwrap();
 
     let mut res = Vec::new();
     res_entry(&mut res, 0, 0, 0, &[]); // the empty leading entry every .res starts with
@@ -89,7 +89,7 @@ fn main() {
     }
     res_entry(&mut res, RT_GROUP_ICON, 1, 0x0409, &group);
 
-    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("blekbd-tray.res");
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("hidwarp-tray.res");
     std::fs::write(&out, res).unwrap();
     println!("cargo:rustc-link-arg-bins={}", out.display());
 }

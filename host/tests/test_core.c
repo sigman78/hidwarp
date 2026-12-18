@@ -267,7 +267,7 @@ static void test_basic_requests(void)
         CHECK_EQ(f->pl[1], KBD_PROTO_MAJOR);
         CHECK_EQ(f->pl[3], KBD_PROFILE_COUNT);
         CHECK_EQ(f->pl[4], 8);
-        CHECK_EQ(f->pl[4 + 1 + 8], 6); /* name "blekbd" */
+        CHECK_EQ(f->pl[4 + 1 + 8], 7); /* name "HIDWarp" */
     }
     uint8_t ping[3] = {9, 0, 7};
     seq = req(KBD_REQ_PING, ping, 3);

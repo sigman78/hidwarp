@@ -1,4 +1,4 @@
-//! The pairing dialog: label, countdown, passkey entry, result. Replaces `blekbd pair`.
+//! The pairing dialog: label, countdown, passkey entry, result. Replaces `hidwarp pair`.
 
 use std::cell::RefCell;
 use std::ptr::null_mut;
@@ -87,7 +87,7 @@ pub fn open(profile: u8, replaces: Option<String>, label: String, device_name: S
         unsafe { SetForegroundWindow(h) };
         return;
     }
-    let class = wide("blekbdPair");
+    let class = wide("hidwarpPair");
     unsafe {
         let hinst = GetModuleHandleW(null_mut());
         let wc = WNDCLASSEXW {
@@ -108,7 +108,7 @@ pub fn open(profile: u8, replaces: Option<String>, label: String, device_name: S
         let mut rc = RECT { left: 0, top: 0, right: dpi(420), bottom: dpi(200) };
         AdjustWindowRectEx(&mut rc, style, 0, ex);
         let (w, h) = (rc.right - rc.left, rc.bottom - rc.top);
-        let title = wide(&format!("blekbd: pair profile {}", profile + 1));
+        let title = wide(&format!("HIDWarp: pair profile {}", profile + 1));
         let hwnd = CreateWindowExW(
             ex,
             class.as_ptr(),

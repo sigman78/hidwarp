@@ -1,7 +1,7 @@
-/* blekbd device simulator: runs the real firmware core on Linux behind a pseudo-terminal,
+/* HIDWarp device simulator: runs the real firmware core on Linux behind a pseudo-terminal,
  * so the CLI can talk to it exactly like to the ESP32's USB serial port.
  *
- *   blekbd_sim [--state FILE] [--auto-host] [--quiet]
+ *   hidwarp_sim [--state FILE] [--auto-host] [--quiet]
  *
  * Prints "PTY /dev/pts/N" first; every platform action is printed as one line on stdout
  * (ADV_START, KBD, CONSUMER, DISCONNECT, PASSKEY, DELBOND, SAVE, LED, FLASH, LOG...).
@@ -331,7 +331,7 @@ static void boot(uint8_t reason)
     memset(evq, 0, sizeof(evq));
     cur_conn = KBD_CONN_NONE;
     adv_on = false;
-    kbd_core_init(&core, &PLAT, stp, mac, "sim-" BLEKBD_SIM_VERSION, reason);
+    kbd_core_init(&core, &PLAT, stp, mac, "sim-" HIDWARP_SIM_VERSION, reason);
 }
 
 /* ------------------------------------------------------------------ event delivery */

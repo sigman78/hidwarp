@@ -1,4 +1,4 @@
-/* blekbd host-link protocol constants. Spec: docs/protocol.md */
+/* HIDWarp host-link protocol constants. Spec: docs/protocol.md */
 #pragma once
 
 #define KBD_PROTO_MAJOR 1

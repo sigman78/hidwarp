@@ -1,4 +1,4 @@
-/* blekbd device core: protocol dispatcher, profile/pairing state machine, keepalive
+/* HIDWarp device core: protocol dispatcher, profile/pairing state machine, keepalive
  * watchdog, status LED policy. Portable and single-threaded: the platform calls every
  * kbd_core_* function from one task/thread, and the core calls back into the platform
  * through kbd_platform_t. Used unchanged by the ESP32 firmware and the host simulator. */

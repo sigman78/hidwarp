@@ -15,7 +15,7 @@ CONFIG_BT_NIMBLE_NVS_PERSIST=y
 # 3 profiles + headroom while a host is being moved/re-paired
 CONFIG_BT_NIMBLE_MAX_BONDS=6
 CONFIG_BT_NIMBLE_MAX_CCCDS=16
-CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="blekbd"
+CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="HIDWarp"
 CONFIG_BT_NIMBLE_GAP_DEVICE_NAME_MAX_LEN=31
 # keyboard appearance (0x03C1)
 CONFIG_BT_NIMBLE_SVC_GAP_APPEARANCE=0x03C1
@@ -32,6 +32,6 @@ CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=4096
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 
-# --- board: ESP32-C6FH8 mini (see docs/hardware-bringup.md)
-# Its RGB LED takes R,G,B byte order: with spec WS2812 timing, a GRB green frame shows red.
-CONFIG_BLEKBD_LED_RGB_ORDER=y
+# --- board: ESP32-C6 "mini" (USB-C, one RGB LED on GPIO8)
+# Its LED takes R,G,B byte order: a GRB green frame shows red. See docs/firmware.md.
+CONFIG_HIDWARP_LED_RGB_ORDER=y

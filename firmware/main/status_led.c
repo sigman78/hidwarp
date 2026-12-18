@@ -27,7 +27,7 @@ static int last_r = -1, last_g = -1, last_b = -1;
 
 static void ws2812_write(uint8_t r, uint8_t g, uint8_t b)
 {
-#if CONFIG_BLEKBD_LED_RGB_ORDER
+#if CONFIG_HIDWARP_LED_RGB_ORDER
     const uint32_t bits = (uint32_t)r << 16 | (uint32_t)g << 8 | b;
 #else
     const uint32_t bits = (uint32_t)g << 16 | (uint32_t)r << 8 | b;
@@ -45,9 +45,9 @@ static void ws2812_write(uint8_t r, uint8_t g, uint8_t b)
 void status_led_init(void)
 {
     kbd_led_render_init(&R);
-#if CONFIG_BLEKBD_LED_GPIO >= 0
+#if CONFIG_HIDWARP_LED_GPIO >= 0
     const rmt_tx_channel_config_t cc = {
-        .gpio_num = CONFIG_BLEKBD_LED_GPIO,
+        .gpio_num = CONFIG_HIDWARP_LED_GPIO,
         .clk_src = RMT_CLK_SRC_DEFAULT,
         .resolution_hz = RMT_HZ,
         .mem_block_symbols = 48,
@@ -62,7 +62,7 @@ void status_led_init(void)
         err = rmt_enable(chan);
     }
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "no LED on GPIO%d: %s", CONFIG_BLEKBD_LED_GPIO, esp_err_to_name(err));
+        ESP_LOGW(TAG, "no LED on GPIO%d: %s", CONFIG_HIDWARP_LED_GPIO, esp_err_to_name(err));
         chan = NULL;
         return;
     }

@@ -1,4 +1,4 @@
-//! Connection to a blekbd device: request/response matching by seq, event stream.
+//! Connection to a HIDWarp device: request/response matching by seq, event stream.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -71,7 +71,7 @@ impl Drop for Device {
     }
 }
 
-/// Lists serial ports, marking likely blekbd devices (Espressif USB Serial/JTAG).
+/// Lists serial ports, marking likely HIDWarp devices (Espressif USB Serial/JTAG).
 pub fn list_ports() -> Result<Vec<(String, String, bool)>> {
     let ports = serialport::available_ports().context("enumerating serial ports")?;
     Ok(ports
@@ -154,7 +154,7 @@ impl Device {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_rx = stop.clone();
         let rx_thread = thread::Builder::new()
-            .name("blekbd-rx".into())
+            .name("hidwarp-rx".into())
             .spawn(move || {
                 let mut de = Deframer::new();
                 let mut buf = [0u8; 512];

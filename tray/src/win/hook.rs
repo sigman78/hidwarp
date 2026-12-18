@@ -83,7 +83,7 @@ impl HookRef {
 
 pub fn spawn(tx: Sender<Msg>, last: u8, opts: Options) -> Result<(HookRef, JoinHandle<()>)> {
     let (ready_tx, ready_rx) = mpsc::channel();
-    let join = thread::Builder::new().name("blekbd-hook".into()).spawn(move || {
+    let join = thread::Builder::new().name("hidwarp-hook".into()).spawn(move || {
         unsafe {
             // make sure this thread has a message queue before anyone posts to it
             let mut msg = MSG::default();

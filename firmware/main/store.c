@@ -6,7 +6,7 @@
 #include "nvs.h"
 
 static const char *TAG = "store";
-#define NS "blekbd"
+#define NS "blekbd" /* the project's old name; kept so existing pairings survive */
 #define KEY "state"
 
 bool store_load(kbd_persist_t *st)

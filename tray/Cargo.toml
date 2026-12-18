@@ -1,16 +1,16 @@
 [package]
-name = "blekbd-tray"
+name = "hidwarp-tray"
 version = "0.1.0"
 edition = "2024"
-description = "Windows tray app: forwards the PC keyboard to BLE hosts through a blekbd device"
+description = "Windows tray app: forwards the PC keyboard to BLE hosts through a HIDWarp device"
 
 [[bin]]
-name = "blekbd-tray"
+name = "hidwarp-tray"
 path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.105"
-blekbd = { path = "../cli" }
+hidwarp = { path = "../cli" }
 
 [profile.release]
 # A panic anywhere must end the process: Windows then removes the keyboard hook, and the

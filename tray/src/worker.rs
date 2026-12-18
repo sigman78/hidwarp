@@ -12,8 +12,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
-use blekbd::device::{self, Device};
-use blekbd::proto::{self, Addr, Event, Hello, Link, Status, cfg, req};
+use hidwarp::device::{self, Device};
+use hidwarp::proto::{self, Addr, Event, Hello, Link, Status, cfg, req};
 
 use crate::engine::Mode;
 use crate::logln;
@@ -263,13 +263,13 @@ impl<H: Host> Worker<H> {
         self.dirty = true;
         if matches!(self.mode, Mode::Forward(_)) {
             self.host.force_mode(Mode::Local);
-            self.notify("blekbd disconnected", "Keys go to Windows again.", true);
+            self.notify("HIDWarp disconnected", "Keys go to Windows again.", true);
         }
     }
 
     /// Runs a request; a transport failure (not a device error status) drops the device.
     fn call(&mut self, ty: u8, payload: &[u8]) -> Result<Vec<u8>> {
-        let Some(dev) = &self.dev else { bail!("blekbd device not connected") };
+        let Some(dev) = &self.dev else { bail!("HIDWarp device not connected") };
         match dev.request(ty, payload) {
             Ok(r) => {
                 self.last_tx = Instant::now();
@@ -349,7 +349,7 @@ impl<H: Host> Worker<H> {
                     Ok(_) => self.notify(
                         "Profile unpaired",
                         format!(
-                            "Profile {} is empty. Also remove \"blekbd\" from that host's Bluetooth settings.",
+                            "Profile {} is empty. Also remove \"HIDWarp\" from that host's Bluetooth settings.",
                             p + 1
                         ),
                         false,
@@ -451,12 +451,12 @@ impl<H: Host> Worker<H> {
         }
         if self.dev.is_none() {
             self.host.force_mode(Mode::Local);
-            self.notify("Not forwarding", "The blekbd device is not connected.", true);
+            self.notify("Not forwarding", "The HIDWarp device is not connected.", true);
             return;
         }
         let Some(st) = self.status.clone() else {
             self.host.force_mode(Mode::Local);
-            self.notify("Not forwarding", "The blekbd device did not report its state.", true);
+            self.notify("Not forwarding", "The HIDWarp device did not report its state.", true);
             return;
         };
         if !st.profiles.get(p as usize).is_some_and(|pr| pr.bonded) {
@@ -605,7 +605,7 @@ impl<H: Host> Worker<H> {
             },
             Event::Watchdog => logln!("device watchdog released keys"),
             Event::Error { code, active: true } => {
-                self.notify("blekbd device error", proto::error_name(code), true)
+                self.notify("HIDWarp device error", proto::error_name(code), true)
             }
             Event::Error { code, active: false } => {
                 logln!("device error cleared: {}", proto::error_name(code))

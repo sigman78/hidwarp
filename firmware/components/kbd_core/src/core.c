@@ -174,7 +174,7 @@ void kbd_persist_defaults(kbd_persist_t *st)
     memset(st, 0, sizeof(*st));
     st->magic = KBD_PERSIST_MAGIC;
     st->version = KBD_PERSIST_VERSION;
-    snprintf(st->cfg.name, sizeof(st->cfg.name), "blekbd");
+    snprintf(st->cfg.name, sizeof(st->cfg.name), "HIDWarp");
     st->cfg.pair_method = KBD_PAIR_METHOD_PASSKEY;
     st->cfg.keepalive_ms = 2000;
     st->cfg.log_level = KBD_LOG_INFO;
@@ -854,7 +854,7 @@ void kbd_core_init(kbd_core_t *c, const kbd_platform_t *p, const kbd_persist_t *
     pl[0] = reset_reason;
     size_t n = 1 + put_str8(pl + 1, fw_version, 32);
     emit(c, KBD_EVT_BOOT, pl, n);
-    LOGI("blekbd %s, profile %u active%s", fw_version, c->st.active + 1,
+    LOGI("HIDWarp %s, profile %u active%s", fw_version, c->st.active + 1,
          fresh ? " (factory defaults)" : "");
     if (fresh) {
         save(c);

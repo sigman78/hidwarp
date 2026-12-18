@@ -351,7 +351,7 @@ mod tests {
     const VOLUP: Key = Key::Consumer(0xE9);
 
     fn rep(mods: u8, keys: &[u8]) -> Action {
-        Report(blekbd::keys::report(mods, keys))
+        Report(hidwarp::keys::report(mods, keys))
     }
 
     /// Engine already forwarding to profile 0.

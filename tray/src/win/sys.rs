@@ -48,9 +48,9 @@ pub fn copy_wide(dst: &mut [u16], s: &str) {
 
 // ------------------------------------------------------------------ registry (HKCU)
 
-const SETTINGS_KEY: &str = r"Software\blekbd\tray";
+const SETTINGS_KEY: &str = r"Software\hidwarp\tray";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const RUN_VALUE: &str = "blekbd-tray";
+const RUN_VALUE: &str = "hidwarp-tray";
 
 fn reg_get_string(key: &str, value: &str) -> Option<String> {
     let (k, v) = (wide(key), wide(value));
@@ -159,7 +159,7 @@ pub fn set_autostart(on: bool) -> bool {
 
 pub fn log_path() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("blekbd").join("tray.log")
+    base.join("hidwarp").join("tray.log")
 }
 
 // ------------------------------------------------------------------ keyboard

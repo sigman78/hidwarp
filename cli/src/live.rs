@@ -1,6 +1,6 @@
-//! `blekbd live`: forwards this terminal's keystrokes to the active host.
+//! `hidwarp live`: forwards this terminal's keystrokes to the active host.
 //! Terminals report key presses (not releases) and fold some keys together, so this is a
-//! testing aid; the Windows capture app will use real key-down/key-up events instead.
+//! testing aid; the Windows tray app uses real key-down/key-up events instead.
 
 use std::time::Duration;
 
@@ -8,8 +8,8 @@ use anyhow::Result;
 use crossterm::event::{self, Event as TEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
 
-use blekbd::device::Device;
-use blekbd::keys::{self, MOD_LALT, MOD_LCTRL, MOD_LSHIFT};
+use hidwarp::device::Device;
+use hidwarp::keys::{self, MOD_LALT, MOD_LCTRL, MOD_LSHIFT};
 
 fn map(k: &KeyEvent) -> Option<[u8; 8]> {
     let mut mods = 0u8;
@@ -72,7 +72,7 @@ pub fn run(dev: &Device) -> Result<()> {
         loop {
             // surface device events (link changes) without blocking typing
             while let Some(e) = dev.next_event(Duration::ZERO)? {
-                if !matches!(e, blekbd::proto::Event::Log { .. }) {
+                if !matches!(e, hidwarp::proto::Event::Log { .. }) {
                     eprint!("  [{e}]\r\n");
                 }
             }

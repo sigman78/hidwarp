@@ -1,4 +1,4 @@
-//! blekbd: command-line tool for the blekbd ESP32-C6 BLE keyboard bridge.
+//! hidwarp: command-line tool for the HIDWarp ESP32-C6 BLE keyboard bridge.
 
 use std::io::{BufRead, Write};
 use std::thread;
@@ -7,17 +7,17 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 
-use blekbd::device::{self, Device};
-use blekbd::keys;
-use blekbd::proto::{self, Event, Link, cfg, req};
+use hidwarp::device::{self, Device};
+use hidwarp::keys;
+use hidwarp::proto::{self, Event, Link, cfg, req};
 
 mod live;
 
 #[derive(Parser)]
-#[command(name = "blekbd", version, about = "Control a blekbd ESP32-C6 BLE keyboard bridge")]
+#[command(name = "hidwarp", version, about = "Control a HIDWarp ESP32-C6 BLE keyboard bridge")]
 struct Cli {
     /// Serial port (e.g. COM5, /dev/ttyACM0). Default: auto-detect the ESP32 USB Serial/JTAG.
-    #[arg(short, long, global = true, env = "BLEKBD_PORT")]
+    #[arg(short, long, global = true, env = "HIDWARP_PORT")]
     port: Option<String>,
 
     /// Response timeout in milliseconds.
@@ -218,7 +218,7 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Raw { hex } => {
             let r = parse_hex8(&hex)?;
             dev.keyboard(&r)?;
-            println!("sent; keys stay down until `blekbd release` (or the keepalive watchdog fires)");
+            println!("sent; keys stay down until `hidwarp release` (or the keepalive watchdog fires)");
         }
         Cmd::Release => dev.call(req::RELEASE_ALL, &[]).map(|_| ())?,
         Cmd::Live => live::run(&dev)?,

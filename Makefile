@@ -1,4 +1,4 @@
-# blekbd top-level tasks. Toolchains come from .sdk/ (see tools/setup.sh, docs/setup.md).
+# HIDWarp top-level tasks. Toolchains come from .sdk/ (see tools/setup.sh, docs/setup.md).
 SHELL := /bin/bash
 ENV   := . tools/env.sh >/dev/null 2>&1 &&
 CARGO := PATH=$$HOME/.cargo/bin:$$PATH cargo
@@ -29,13 +29,13 @@ test-host: host
 	ctest --test-dir host/build --output-on-failure
 
 test-proto:
-	$(UV) run proto/blekbd_proto.py check
+	$(UV) run proto/hidwarp_proto.py check
 
 vectors:
-	$(UV) run proto/blekbd_proto.py gen
+	$(UV) run proto/hidwarp_proto.py gen
 
 test-cli: host
-	cd cli && BLEKBD_REQUIRE_SIM=1 $(CARGO) test
+	cd cli && HIDWARP_REQUIRE_SIM=1 $(CARGO) test
 
 # tray: key mapping, routing engine, device worker against a fake device (any OS)
 test-tray:
@@ -44,7 +44,7 @@ test-tray:
 test: test-proto test-host test-cli test-tray
 
 sim: host
-	host/build/blekbd_sim --auto-host --state host/build/sim-state.bin
+	host/build/hidwarp_sim --auto-host --state host/build/sim-state.bin
 
 # --- firmware
 fw:
@@ -65,7 +65,7 @@ tray:
 	cd tray && $(CARGO) build --release
 
 monitor: cli
-	cli/target/release/blekbd $(if $(PORT),--port $(PORT)) monitor
+	cli/target/release/hidwarp $(if $(PORT),--port $(PORT)) monitor
 
 clean:
 	rm -rf host/build firmware/build cli/target tray/target

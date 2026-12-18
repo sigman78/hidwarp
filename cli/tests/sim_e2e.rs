@@ -1,7 +1,7 @@
 //! End-to-end: the CLI binary against the firmware core running in the host simulator
-//! (host/build/blekbd_sim) behind a pseudo-terminal, with the simulator's scripted host.
-//! Build the simulator first (`make host`), or set BLEKBD_SIM. Skipped when it is missing
-//! unless BLEKBD_REQUIRE_SIM=1.
+//! (host/build/hidwarp_sim) behind a pseudo-terminal, with the simulator's scripted host.
+//! Build the simulator first (`make host`), or set HIDWARP_SIM. Skipped when it is missing
+//! unless HIDWARP_REQUIRE_SIM=1.
 #![cfg(unix)]
 
 use std::io::{BufRead, BufReader, Write};
@@ -25,12 +25,12 @@ impl Drop for Sim {
 }
 
 fn sim_path() -> Option<PathBuf> {
-    let p = std::env::var_os("BLEKBD_SIM").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../host/build/blekbd_sim"))
+    let p = std::env::var_os("HIDWARP_SIM").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../host/build/hidwarp_sim"))
     });
     if p.exists() {
         Some(p)
-    } else if std::env::var_os("BLEKBD_REQUIRE_SIM").is_some() {
+    } else if std::env::var_os("HIDWARP_REQUIRE_SIM").is_some() {
         panic!("simulator not found at {}", p.display());
     } else {
         eprintln!("SKIP: simulator not built ({}); run `make host`", p.display());
@@ -62,7 +62,7 @@ fn start_sim(state: &std::path::Path) -> Option<Sim> {
 
 impl Sim {
     fn cli(&self, args: &[&str]) -> Output {
-        let out = Command::new(env!("CARGO_BIN_EXE_blekbd"))
+        let out = Command::new(env!("CARGO_BIN_EXE_hidwarp"))
             .arg("--port")
             .arg(&self.pty)
             .args(args)
@@ -70,7 +70,7 @@ impl Sim {
             .output()
             .expect("run cli");
         eprintln!(
-            "$ blekbd {}\n{}{}",
+            "$ hidwarp {}\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -80,7 +80,7 @@ impl Sim {
 
     fn ok(&self, args: &[&str]) -> String {
         let out = self.cli(args);
-        assert!(out.status.success(), "blekbd {args:?} failed");
+        assert!(out.status.success(), "hidwarp {args:?} failed");
         String::from_utf8_lossy(&out.stdout).into_owned()
     }
 
@@ -113,7 +113,7 @@ impl Sim {
 }
 
 fn tmp_state(name: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("blekbd-e2e-{}-{name}.bin", std::process::id()));
+    let p = std::env::temp_dir().join(format!("hidwarp-e2e-{}-{name}.bin", std::process::id()));
     let _ = std::fs::remove_file(&p);
     let _ = std::fs::remove_file(p.with_extension("bin.host"));
     p

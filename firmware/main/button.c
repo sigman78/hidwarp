@@ -18,9 +18,9 @@ static bool raw_last;
 
 void button_init(void)
 {
-#if CONFIG_BLEKBD_BUTTON_GPIO >= 0
+#if CONFIG_HIDWARP_BUTTON_GPIO >= 0
     gpio_config_t c = {
-        .pin_bit_mask = 1ULL << CONFIG_BLEKBD_BUTTON_GPIO,
+        .pin_bit_mask = 1ULL << CONFIG_HIDWARP_BUTTON_GPIO,
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
     };
@@ -30,8 +30,8 @@ void button_init(void)
 
 bool button_poll(uint32_t now, kbd_button_t *ev)
 {
-#if CONFIG_BLEKBD_BUTTON_GPIO >= 0
-    bool raw = gpio_get_level(CONFIG_BLEKBD_BUTTON_GPIO) == 0;
+#if CONFIG_HIDWARP_BUTTON_GPIO >= 0
+    bool raw = gpio_get_level(CONFIG_HIDWARP_BUTTON_GPIO) == 0;
     if (raw != raw_last) {
         raw_last = raw;
         edge_ms = now;

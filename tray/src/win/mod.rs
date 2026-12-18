@@ -17,7 +17,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
-use blekbd::proto::{Link, Status};
+use hidwarp::proto::{Link, Status};
 use windows_sys::Win32::Foundation::{
     ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, WPARAM,
 };
@@ -101,9 +101,9 @@ fn parse_args() -> Result<Args> {
             "--accept-injected" => a.accept_injected = true,
             "--exit" => a.exit = true,
             "-h" | "--help" => bail!(
-                "blekbd-tray [--port COMx|auto] [--no-block] [--dump] [--exit]\n\n\
+                "hidwarp-tray [--port COMx|auto] [--no-block] [--dump] [--exit]\n\n\
                  --port COMx   use this port and remember it; \"auto\" forgets it and probes\n\
-                 \x20             every ESP32 USB Serial/JTAG port (also: BLEKBD_PORT)\n\
+                 \x20             every ESP32 USB Serial/JTAG port (also: HIDWARP_PORT)\n\
                  --no-block    never swallow keys: they reach Windows and the host (testing)\n\
                  --dump        log every key event with its mapping (implies --no-block)\n\
                  --exit        close the running instance"
@@ -112,7 +112,7 @@ fn parse_args() -> Result<Args> {
         }
     }
     if a.port.is_none() {
-        a.port = std::env::var("BLEKBD_PORT").ok().filter(|s| !s.is_empty());
+        a.port = std::env::var("HIDWARP_PORT").ok().filter(|s| !s.is_empty());
     }
     if a.port.is_none() {
         a.port = sys::setting_string("Port");
@@ -121,7 +121,7 @@ fn parse_args() -> Result<Args> {
 }
 
 fn message_box(text: &str, flags: u32) -> i32 {
-    let (t, c) = (wide(text), wide("blekbd"));
+    let (t, c) = (wide(text), wide("HIDWarp"));
     unsafe { MessageBoxW(null_mut(), t.as_ptr(), c.as_ptr(), flags) }
 }
 
@@ -207,7 +207,7 @@ fn run() -> Result<()> {
         }
     };
     if args.exit {
-        let class = wide("blekbdTray");
+        let class = wide("hidwarpTray");
         unsafe {
             let w = FindWindowW(class.as_ptr(), std::ptr::null());
             if !w.is_null() {
@@ -217,13 +217,13 @@ fn run() -> Result<()> {
         return Ok(());
     }
     crate::log::init(&sys::log_path(), args.dump);
-    logln!("---- blekbd-tray {} starting (no_block={})", env!("CARGO_PKG_VERSION"), args.no_block);
+    logln!("---- hidwarp-tray {} starting (no_block={})", env!("CARGO_PKG_VERSION"), args.no_block);
 
     unsafe {
-        let name = wide("Local\\blekbd-tray-single-instance");
+        let name = wide("Local\\hidwarp-tray-single-instance");
         CreateMutexW(std::ptr::null(), 0, name.as_ptr());
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            bail!("blekbd-tray is already running (see the tray).");
+            bail!("hidwarp-tray is already running (see the tray).");
         }
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
     }
@@ -241,7 +241,8 @@ fn run() -> Result<()> {
     )?;
     let host = WinHost { hook, ui_tx, hwnd: hwnd as usize };
     let worker = Worker::new(host, rx, worker::serial_opener(args.port.clone()));
-    let worker_join = std::thread::Builder::new().name("blekbd-worker".into()).spawn(move || worker.run())?;
+    let worker_join =
+        std::thread::Builder::new().name("hidwarp-worker".into()).spawn(move || worker.run())?;
 
     let icon_size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16) as usize;
     let app = App {
@@ -274,7 +275,7 @@ fn run() -> Result<()> {
     }
     if args.no_block {
         with_app(|a| {
-            a.balloon("blekbd: test mode", "Keys are never blocked: they reach Windows and the host.", false)
+            a.balloon("HIDWarp: test mode", "Keys are never blocked: they reach Windows and the host.", false)
         });
     }
 
@@ -301,7 +302,7 @@ fn run() -> Result<()> {
 }
 
 fn create_main_window() -> Result<HWND> {
-    let class = wide("blekbdTray");
+    let class = wide("hidwarpTray");
     unsafe {
         let hinst = GetModuleHandleW(null_mut());
         let wc = WNDCLASSEXW {
@@ -394,7 +395,7 @@ impl App {
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         nid.uCallbackMessage = WM_TRAY;
         nid.hIcon = self.icon(look);
-        copy_wide(&mut nid.szTip, if self.tip.is_empty() { "blekbd" } else { &self.tip });
+        copy_wide(&mut nid.szTip, if self.tip.is_empty() { "HIDWarp" } else { &self.tip });
         unsafe {
             Shell_NotifyIconW(NIM_ADD, &nid);
             nid.Anonymous.uVersion = NOTIFYICON_VERSION_4;
@@ -430,7 +431,7 @@ impl App {
     fn device_name(&self) -> String {
         match self.snap.as_ref().map(|s| &s.conn) {
             Some(Conn::Connected { name, .. }) => name.clone(),
-            _ => "blekbd".into(),
+            _ => "HIDWarp".into(),
         }
     }
 
@@ -460,11 +461,11 @@ impl App {
         };
         let caps = snap.as_ref().and_then(|s| s.status.as_ref()).is_some_and(|s| s.leds & 2 != 0);
         let mut tip = match (&snap.as_ref().map(|s| &s.conn), mode) {
-            (Some(Conn::Paused), _) => "blekbd: port released for other tools".to_string(),
-            (Some(Conn::Searching(_)), _) | (None, _) => "blekbd: device not connected".to_string(),
-            (_, Mode::Local) => "blekbd: keys stay on Windows".to_string(),
+            (Some(Conn::Paused), _) => "HIDWarp: port released for other tools".to_string(),
+            (Some(Conn::Searching(_)), _) | (None, _) => "HIDWarp: device not connected".to_string(),
+            (_, Mode::Local) => "HIDWarp: keys stay on Windows".to_string(),
             (_, Mode::Forward(p)) => format!(
-                "blekbd: typing on {}{}{}",
+                "HIDWarp: typing on {}{}{}",
                 self.target_text(p),
                 if ready { "" } else { " (connecting…)" },
                 if ready && caps { ", Caps Lock on" } else { "" }
@@ -713,7 +714,7 @@ fn run_command(hwnd: HWND, cmd: usize) {
             })
             .unwrap_or_default();
             let q = format!(
-                "Forget the host on profile {} ({name})?\n\nIt can no longer connect until it is paired again. Also remove \"blekbd\" from its Bluetooth settings.",
+                "Forget the host on profile {} ({name})?\n\nIt can no longer connect until it is paired again. Also remove \"HIDWarp\" from its Bluetooth settings.",
                 p + 1
             );
             if message_box(&q, MB_YESNO | MB_ICONWARNING) == IDYES {

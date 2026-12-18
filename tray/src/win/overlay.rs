@@ -66,7 +66,7 @@ fn font(px: i32) -> HFONT {
 }
 
 pub fn create() -> HWND {
-    let class = wide("blekbdOverlay");
+    let class = wide("hidwarpOverlay");
     unsafe {
         let hinst = GetModuleHandleW(null_mut());
         let wc = WNDCLASSEXW {

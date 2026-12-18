@@ -1,17 +1,17 @@
-menu "blekbd"
+menu "HIDWarp"
 
-    config BLEKBD_LED_GPIO
+    config HIDWARP_LED_GPIO
         int "RGB status LED (WS2812) GPIO, -1 = none"
         range -1 30
         default 8
         help
             Most ESP32-C6 DevKit / Super Mini / Zero boards have a WS2812 on GPIO8.
 
-    config BLEKBD_LED_RGB_ORDER
+    config HIDWARP_LED_RGB_ORDER
         bool "LED takes RGB order (most WS2812 take GRB)"
         default n
 
-    config BLEKBD_BUTTON_GPIO
+    config HIDWARP_BUTTON_GPIO
         int "Profile button GPIO (active low), -1 = none"
         range -1 30
         default 9
@@ -20,11 +20,11 @@ menu "blekbd"
             Long press (3 s): open the pairing window for the active profile
             (this drops the profile's current bond).
 
-    config BLEKBD_USB_VID
+    config HIDWARP_USB_VID
         hex "PnP ID vendor ID (USB-IF source)"
         default 0x303A
 
-    config BLEKBD_USB_PID
+    config HIDWARP_USB_PID
         hex "PnP ID product ID"
         default 0x4B42
 

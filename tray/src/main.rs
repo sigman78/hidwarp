@@ -1,4 +1,4 @@
-//! blekbd-tray: forwards this PC's keyboard to the BLE host selected on a blekbd device.
+//! hidwarp-tray: forwards this PC's keyboard to the BLE host selected on a HIDWarp device.
 //!
 //! The platform-independent parts (key mapping, routing engine, device worker, icon art)
 //! build and test on any OS; the app itself is Windows-only.
@@ -19,6 +19,6 @@ fn main() {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("blekbd-tray runs on Windows only; use the blekbd CLI here.");
+    eprintln!("hidwarp-tray runs on Windows only; use the hidwarp CLI here.");
     std::process::exit(1);
 }
