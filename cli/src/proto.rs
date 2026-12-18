@@ -387,6 +387,8 @@ pub enum Event {
     Pairing { profile: u8, result: u8, reason: u8 },
     Leds { profile: u8, leds: u8 },
     Watchdog,
+    /// Error response to a fire-and-forget (seq 0) request. Synthesised by the host side.
+    NoWaitError { req: u8, status: u8 },
     Unknown(Frame),
 }
 
@@ -489,6 +491,9 @@ impl std::fmt::Display for Event {
                 if leds & 4 != 0 { " SCROLL" } else { "" }
             ),
             Event::Watchdog => write!(f, "keepalive expired: device released all keys"),
+            Event::NoWaitError { req, status } => {
+                write!(f, "request 0x{req:02x} (no-wait) failed: {}", status_name(*status))
+            }
             Event::Unknown(fr) => write!(f, "unknown event 0x{:02x} {:02x?}", fr.ty, fr.payload),
         }
     }

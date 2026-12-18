@@ -78,6 +78,7 @@ dependencies = [
  "clap",
  "crossterm",
  "serialport",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

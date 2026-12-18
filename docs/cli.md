@@ -79,7 +79,9 @@ $ blekbd status
 `cli/src/lib.rs` exposes three modules:
 
 * `proto`: framing and message parsing
-* `device`: port, request/response, events
+* `device`: port, request/response, events. Dropping a `Device` stops its reader thread,
+  which frees the port. On Windows it uses overlapped I/O (`winserial.rs`), so a write never
+  waits behind the reader's pending read.
 * `keys`: usage tables, chords and the US layout
 
-The phase-2 Windows capture app will reuse them.
+The Windows tray app ([tray.md](tray.md)) builds on them.

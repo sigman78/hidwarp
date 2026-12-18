@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -55,6 +56,19 @@ pub struct Device {
     events: Receiver<Event>,
     next_seq: Mutex<u8>,
     pub timeout: Duration,
+    stop: Arc<AtomicBool>,
+    rx_thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Device {
+    /// Stops the reader thread, which closes its handle on the port (the port is only free
+    /// for another program once both handles are closed).
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.rx_thread.take() {
+            let _ = t.join();
+        }
+    }
 }
 
 /// Lists serial ports, marking likely blekbd devices (Espressif USB Serial/JTAG).
@@ -95,15 +109,24 @@ pub fn auto_port() -> Result<String> {
 impl Device {
     /// Opens the port and performs the HELLO handshake.
     pub fn open(path: &str, timeout: Duration) -> Result<(Device, Hello)> {
-        let port = serialport::new(path, 115_200)
-            .timeout(Duration::from_millis(50))
-            .open()
-            .with_context(|| format!("opening {path}"))?;
-        // ASSUMPTION (verify on hardware, Linux and Windows): DTR/RTS are left as the OS sets
-        // them on open, and that does not reset the ESP32-C6 USB Serial/JTAG (esptool resets
-        // it with an RTS-without-DTR sequence). Every CLI command reopens the port, so a reset
-        // here would drop the BLE link each time; a BOOT event in `monitor` would reveal it.
-        let reader = port.try_clone().context("cloning port")?;
+        // Opening the port must not reset the ESP32-C6 USB Serial/JTAG (esptool resets it with
+        // an RTS-without-DTR sequence); every CLI command reopens the port. Verified on Linux
+        // (OS defaults) and Windows (DTR and RTS disabled): no BOOT event on open.
+        #[cfg(windows)]
+        let (reader, port) = {
+            // overlapped I/O, so writes don't wait behind the reader (see winserial.rs)
+            let port = crate::winserial::Port::open(path, Duration::from_millis(50))
+                .with_context(|| format!("opening {path}"))?;
+            (port.try_clone().context("cloning port")?, port)
+        };
+        #[cfg(not(windows))]
+        let (reader, port) = {
+            let port = serialport::new(path, 115_200)
+                .timeout(Duration::from_millis(50))
+                .open()
+                .with_context(|| format!("opening {path}"))?;
+            (port.try_clone().context("cloning port")?, port)
+        };
         let dev = Device::from_io(reader, port, timeout);
         let hello = dev.hello()?;
         if hello.major != proto::PROTO_MAJOR {
@@ -118,7 +141,8 @@ impl Device {
         Ok((dev, hello))
     }
 
-    /// Builds a device over arbitrary byte streams (used by open() and tests).
+    /// Builds a device over arbitrary byte streams (used by open() and tests). `reader` must
+    /// return `TimedOut` (or data) periodically, so that dropping the device can stop it.
     pub fn from_io<R, W>(mut reader: R, writer: W, timeout: Duration) -> Device
     where
         R: Read + Send + 'static,
@@ -127,12 +151,14 @@ impl Device {
         let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
         let (ev_tx, ev_rx) = mpsc::channel();
         let pend = pending.clone();
-        thread::Builder::new()
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_rx = stop.clone();
+        let rx_thread = thread::Builder::new()
             .name("blekbd-rx".into())
             .spawn(move || {
                 let mut de = Deframer::new();
                 let mut buf = [0u8; 512];
-                loop {
+                while !stop_rx.load(Ordering::Relaxed) {
                     match reader.read(&mut buf) {
                         Ok(0) => break,
                         Ok(n) => de.feed(&buf[..n], |f| dispatch(f, &pend, &ev_tx)),
@@ -152,6 +178,8 @@ impl Device {
             events: ev_rx,
             next_seq: Mutex::new(1),
             timeout,
+            stop,
+            rx_thread: Some(rx_thread),
         };
         // flush any partial frame on the device side
         let _ = dev.write_raw(&[0]);
@@ -258,15 +286,8 @@ fn dispatch(f: Frame, pending: &Pending, ev_tx: &Sender<Event>) {
         if let Some(tx) = pending.lock().unwrap().remove(&f.seq) {
             let _ = tx.send(f);
         } else if f.seq == 0 && f.payload.first().copied().unwrap_or(0) != 0 {
-            // error for a fire-and-forget request: surface it as a log line
-            let _ = ev_tx.send(Event::Log {
-                level: 2,
-                text: format!(
-                    "request 0x{:02x} (no-wait) failed: {}",
-                    f.ty & 0x7F,
-                    proto::status_name(f.payload[0])
-                ),
-            });
+            // error for a fire-and-forget request
+            let _ = ev_tx.send(Event::NoWaitError { req: f.ty & 0x7F, status: f.payload[0] });
         }
     }
 }
