@@ -1,12 +1,20 @@
-/* WS2812 status LED: renders the core's kbd_led_t (colour + pattern) plus short flashes. */
+/* WS2812 status LED: renders the core's kbd_led_t (colour + pattern) plus short flashes.
+ * Drives the single LED directly with the RMT peripheral: 24 bits, MSB first, 10 MHz ticks.
+ * Updates only happen on a colour change (milliseconds apart), so the idle-low line between
+ * them is always longer than the 50 us latch/reset time. */
 #include "app.h"
+#include "driver/rmt_encoder.h"
+#include "driver/rmt_tx.h"
 #include "esp_log.h"
-#include "led_strip.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "led";
 
-static led_strip_handle_t strip;
+#define RMT_HZ (10 * 1000 * 1000) /* 0.1 us per tick */
+
+static rmt_channel_handle_t chan;
+static rmt_encoder_handle_t enc;
+static uint8_t px[3]; /* wire order; must stay valid until the transfer is done */
 static kbd_led_t cur;
 static uint8_t flash_rgb[3];
 static uint32_t flash_until;
@@ -15,30 +23,51 @@ static int last_r = -1, last_g = -1, last_b = -1;
 
 #define FLASH_MS 40
 
+static void ws2812_write(uint8_t r, uint8_t g, uint8_t b)
+{
+#if CONFIG_BLEKBD_LED_RGB_ORDER
+    px[0] = r;
+    px[1] = g;
+#else
+    px[0] = g;
+    px[1] = r;
+#endif
+    px[2] = b;
+    static const rmt_transmit_config_t tc = {.loop_count = 0};
+    if (rmt_transmit(chan, enc, px, sizeof px, &tc) == ESP_OK) {
+        rmt_tx_wait_all_done(chan, 10); /* ~30 us on the wire */
+    }
+}
+
 void status_led_init(void)
 {
 #if CONFIG_BLEKBD_LED_GPIO >= 0
-    led_strip_config_t sc = {
-        .strip_gpio_num = CONFIG_BLEKBD_LED_GPIO,
-        .max_leds = 1,
-        .led_model = LED_MODEL_WS2812,
-#if CONFIG_BLEKBD_LED_RGB_ORDER
-        .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGB,
-#else
-        .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB,
-#endif
-    };
-    led_strip_rmt_config_t rc = {
+    const rmt_tx_channel_config_t cc = {
+        .gpio_num = CONFIG_BLEKBD_LED_GPIO,
         .clk_src = RMT_CLK_SRC_DEFAULT,
-        .resolution_hz = 10 * 1000 * 1000,
+        .resolution_hz = RMT_HZ,
+        .mem_block_symbols = 48,
+        .trans_queue_depth = 1,
     };
-    esp_err_t err = led_strip_new_rmt_device(&sc, &rc, &strip);
+    /* WS2812 bit timing: 0 = 0.3 us high + 0.9 us low, 1 = 0.9 us high + 0.3 us low. */
+    const rmt_bytes_encoder_config_t ec = {
+        .bit0 = {.level0 = 1, .duration0 = 3, .level1 = 0, .duration1 = 9},
+        .bit1 = {.level0 = 1, .duration0 = 9, .level1 = 0, .duration1 = 3},
+        .flags.msb_first = 1,
+    };
+    esp_err_t err = rmt_new_tx_channel(&cc, &chan);
+    if (err == ESP_OK) {
+        err = rmt_new_bytes_encoder(&ec, &enc);
+    }
+    if (err == ESP_OK) {
+        err = rmt_enable(chan);
+    }
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "no LED strip on GPIO%d: %s", CONFIG_BLEKBD_LED_GPIO, esp_err_to_name(err));
-        strip = NULL;
+        ESP_LOGW(TAG, "no LED on GPIO%d: %s", CONFIG_BLEKBD_LED_GPIO, esp_err_to_name(err));
+        chan = NULL;
         return;
     }
-    led_strip_clear(strip);
+    ws2812_write(0, 0, 0);
 #endif
 }
 
@@ -57,7 +86,7 @@ void status_led_flash(uint8_t r, uint8_t g, uint8_t b)
 
 void status_led_render(uint32_t now)
 {
-    if (!strip) {
+    if (!chan) {
         return;
     }
     if (flash_pending) {
@@ -89,6 +118,5 @@ void status_led_render(uint32_t now)
     last_r = r;
     last_g = g;
     last_b = b;
-    led_strip_set_pixel(strip, 0, (uint32_t)r, (uint32_t)g, (uint32_t)b);
-    led_strip_refresh(strip);
+    ws2812_write((uint8_t)r, (uint8_t)g, (uint8_t)b);
 }
