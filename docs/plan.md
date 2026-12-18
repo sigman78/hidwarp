@@ -36,18 +36,47 @@ Follow [hardware-bringup.md](hardware-bringup.md) and record the results there.
 
 ### Phase 2: Windows capture app
 
-* A tray app. It is a new binary that reuses the `blekbd` Rust library (`cli/src/lib.rs`).
-* **Capture:** a low-level keyboard hook (`WH_KEYBOARD_LL`) or Raw Input. It maintains the
-  full key-state set and sends a `KEYBOARD` report on every change, using seq 0 for low
-  latency. It sends a `PING` keepalive while keys are held.
-* **"Forwarding" mode:** keys go to the active BLE host and are blocked locally. A hotkey
-  toggles forwarding and switches profiles, e.g. `Ctrl+Alt+1..3`, and `Ctrl+Alt+0` for local.
+A software KVM for the keyboard: the PC's own keyboard types into whichever paired BLE
+host is selected. Nothing is installed on the hosts.
+
+* A tray app: a lightweight native exe with no runtime to install. The language is still
+  open: Rust (reuses `cli/src/lib.rs`: port discovery, request/response, `keys.rs`) or
+  C/C++ with MSVC (reuses `kbd_core/src/frame.c` unchanged).
+* **Capture:** a low-level keyboard hook (`WH_KEYBOARD_LL`). It runs in the app's own
+  process, so there is no DLL to inject. Raw Input is not an option because it cannot
+  block keys. The hook thread runs a message loop. The callback only updates the key
+  state, posts it to a worker thread and returns 1; all serial I/O happens on the worker,
+  so the callback stays far below `LowLevelHooksTimeout` (Windows removes a slow hook
+  without telling the app). The app sends a `KEYBOARD` report on every change, using
+  seq 0 for low latency, and a `PING` keepalive while keys are held.
 * Map scan codes to HID usages so the host's own layout applies. Text then needs no
   layout conversion; only `type` needs the US-layout table.
-* **Safety:** `RELEASE_ALL` when leaving forwarding mode, on focus loss or secure desktop
-  (Ctrl+Alt+Del), and on app exit. The device watchdog covers crashes.
-* Show the profile and link state from `LINK` events. Mirror the host's Caps Lock from
-  `LEDS` events.
+* **Modes.** Local: keys go to Windows. Forwarding to profile N: keys go to that BLE host
+  and are blocked locally.
+* **Hotkeys:** not `Ctrl+Alt+N`, because AltGr is Ctrl+Alt on many layouts. Use a
+  dedicated key (Pause, Scroll Lock, Right Ctrl tapped alone) or `Win+Alt+N`; the final
+  choice is still open. Hotkeys are never forwarded.
+* **Switching while keys are held:** a key that went down on one side also goes up on
+  that side. Keys held before the switch get their key-up on Windows, and keys pressed
+  while forwarding finish on the host. Modifiers must never stick on either side.
+* **Feedback:**
+  * Tray icon: grey means local; a number or colour shows the profile. The tooltip shows
+    the profile, host name and link state (from `LINK` events).
+  * While forwarding, a small always-on-top indicator or screen-edge bar, plus a brief
+    notification on each switch, so it is hard to type into the wrong machine.
+  * Caps Lock mirrors the host's state from `LEDS` events.
+* **Tray menu:** the 3 profiles with link state, Pair, Unpair, Start with Windows, Exit.
+  Pair opens a small dialog with a countdown and a box to type the passkey the host
+  shows (this replaces `blekbd pair`).
+* **Safety:**
+  * `RELEASE_ALL` when leaving forwarding mode, on focus loss or secure desktop
+    (Ctrl+Alt+Del), and on app exit. The device watchdog covers crashes.
+  * If the dongle is unplugged or the BLE link drops, switch back to local and notify;
+    never swallow keys silently.
+  * Elevated windows (UIPI): a non-elevated hook does not see keys while an admin window
+    has focus, so forwarding pauses there unless the app runs elevated or is signed
+    with `uiAccess`.
+  * Ctrl+Alt+Del and Win+L cannot be captured.
 
 ### Phase 3: later
 
