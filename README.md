@@ -21,7 +21,7 @@ verified with Android. See [docs/plan.md](docs/plan.md).
 * 3 persistent pairing profiles, each with its own BLE identity, switched exclusively
 * Pairing only in an explicit window, with passkey entry (or Just Works)
 * Link-state events, forwarded logs, and a keepalive watchdog against stuck keys
-* RGB status LED (colour = profile: blue/green/magenta, pattern = link state); the BOOT button switches or pairs
+* RGB status LED (colour = profile: blue/green/magenta, pattern = link state, red = error); the BOOT button switches or pairs
   profiles
 
 **Protocol:** COBS + CRC16 frames over the native USB Serial/JTAG port, with

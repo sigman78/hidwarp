@@ -604,6 +604,12 @@ impl<H: Host> Worker<H> {
                 }
             },
             Event::Watchdog => logln!("device watchdog released keys"),
+            Event::Error { code, active: true } => {
+                self.notify("blekbd device error", proto::error_name(code), true)
+            }
+            Event::Error { code, active: false } => {
+                logln!("device error cleared: {}", proto::error_name(code))
+            }
             Event::NoWaitError { .. } | Event::Unknown(_) => {}
         }
     }

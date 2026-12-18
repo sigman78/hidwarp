@@ -1,4 +1,5 @@
-/* WS2812 status LED: renders the core's kbd_led_t (colour + pattern) plus short flashes.
+/* WS2812 status LED. The patterns come from the portable renderer (kbd/led.h); this file
+ * only samples it every loop and writes the pixel when the colour changes.
  * Drives the single LED directly with the RMT peripheral: the 24 colour bits (MSB first) are
  * encoded into RMT symbols here, followed by a 280 us low reset symbol so the LED latches.
  * Timings match espressif/led_strip's WS2812 model, which this board's LED is known to accept. */
@@ -6,6 +7,7 @@
 #include "driver/rmt_encoder.h"
 #include "driver/rmt_tx.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "led";
@@ -20,13 +22,8 @@ static const rmt_symbol_word_t SYM_RESET = {.level0 = 0, .duration0 = 1400, .lev
 static rmt_channel_handle_t chan;
 static rmt_encoder_handle_t enc;
 static rmt_symbol_word_t frame[24 + 1]; /* must stay valid until the transfer is done */
-static kbd_led_t cur;
-static uint8_t flash_rgb[3];
-static uint32_t flash_until;
-static bool flash_pending;
+static kbd_led_render_t R;
 static int last_r = -1, last_g = -1, last_b = -1;
-
-#define FLASH_MS 40
 
 static void ws2812_write(uint8_t r, uint8_t g, uint8_t b)
 {
@@ -47,6 +44,7 @@ static void ws2812_write(uint8_t r, uint8_t g, uint8_t b)
 
 void status_led_init(void)
 {
+    kbd_led_render_init(&R);
 #if CONFIG_BLEKBD_LED_GPIO >= 0
     const rmt_tx_channel_config_t cc = {
         .gpio_num = CONFIG_BLEKBD_LED_GPIO,
@@ -74,15 +72,13 @@ void status_led_init(void)
 
 void status_led_set(const kbd_led_t *led)
 {
-    cur = *led;
+    kbd_led_render_set(&R, led);
 }
 
-void status_led_flash(uint8_t r, uint8_t g, uint8_t b)
+void status_led_flash(const kbd_led_flash_t *f)
 {
-    flash_rgb[0] = r;
-    flash_rgb[1] = g;
-    flash_rgb[2] = b;
-    flash_pending = true;
+    /* same clock as the main loop's p_now() */
+    kbd_led_render_flash(&R, f, (uint32_t)(esp_timer_get_time() / 1000));
 }
 
 void status_led_render(uint32_t now)
@@ -90,34 +86,13 @@ void status_led_render(uint32_t now)
     if (!chan) {
         return;
     }
-    if (flash_pending) {
-        flash_pending = false;
-        flash_until = now + FLASH_MS;
-    }
-    int r = 0, g = 0, b = 0;
-    if ((int32_t)(flash_until - now) > 0) {
-        r = flash_rgb[0];
-        g = flash_rgb[1];
-        b = flash_rgb[2];
-    } else {
-        bool on;
-        switch (cur.mode) {
-        case KBD_LED_SOLID: on = true; break;
-        case KBD_LED_BLINK_SLOW: on = (now % 1000) < 120; break; /* short blip each second */
-        case KBD_LED_BLINK_FAST: on = (now % 250) < 125; break;  /* 4 Hz */
-        default: on = false; break;
-        }
-        if (on) {
-            r = cur.r;
-            g = cur.g;
-            b = cur.b;
-        }
-    }
-    if (r == last_r && g == last_g && b == last_b) {
+    uint8_t rgb[3];
+    kbd_led_render_sample(&R, now, rgb);
+    if (rgb[0] == last_r && rgb[1] == last_g && rgb[2] == last_b) {
         return;
     }
-    last_r = r;
-    last_g = g;
-    last_b = b;
-    ws2812_write((uint8_t)r, (uint8_t)g, (uint8_t)b);
+    last_r = rgb[0];
+    last_g = rgb[1];
+    last_b = rgb[2];
+    ws2812_write(rgb[0], rgb[1], rgb[2]);
 }

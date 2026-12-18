@@ -37,8 +37,10 @@ typedef struct {
     kbd_persist_t saved;
     int saves;
     bool save_fail;
+    bool adv_fail;
     kbd_led_t led;
     int flashes;
+    kbd_led_flash_t flash; /* last one */
     int reboots;
 } fake_t;
 
@@ -63,14 +65,19 @@ static void p_write(void *ctx, const uint8_t *d, size_t n)
     kbd_deframer_feed(&F.out, d, n, on_out, NULL);
 }
 static uint32_t p_now(void *ctx) { return F.now; }
-static void p_adv_start(void *ctx, const kbd_addr_t *own, bool disc, const char *name, uint8_t m)
+static bool p_adv_start(void *ctx, const kbd_addr_t *own, bool disc, const char *name, uint8_t m)
 {
+    if (F.adv_fail) {
+        F.adv_on = false;
+        return false;
+    }
     F.adv_on = true;
     F.adv_disc = disc;
     F.adv_addr = *own;
     snprintf(F.adv_name, sizeof(F.adv_name), "%s", name);
     F.adv_method = m;
     F.adv_starts++;
+    return true;
 }
 static void p_adv_stop(void *ctx) { F.adv_on = false; }
 static void p_disconnect(void *ctx, uint16_t conn) { F.disconnects[F.ndisconnects++ % 16] = conn; }
@@ -105,7 +112,11 @@ static bool p_save(void *ctx, const kbd_persist_t *p)
     return true;
 }
 static void p_led(void *ctx, const kbd_led_t *l) { F.led = *l; }
-static void p_flash(void *ctx, uint8_t r, uint8_t g, uint8_t b) { F.flashes++; }
+static void p_flash(void *ctx, const kbd_led_flash_t *f)
+{
+    F.flashes++;
+    F.flash = *f;
+}
 static void p_reboot(void *ctx) { F.reboots++; }
 
 static const kbd_platform_t PLAT = {
@@ -239,7 +250,9 @@ static void test_boot_fresh(void)
     CHECK(!F.adv_on);
     CHECK_EQ(F.saves, 1);
     CHECK_EQ(F.saved.magic, KBD_PERSIST_MAGIC);
-    CHECK_EQ(F.led.mode, KBD_LED_SOLID);
+    CHECK_EQ(F.led.mode, KBD_LED_BLINK_RARE);
+    CHECK_EQ(F.led.alert, 0);
+    CHECK_EQ(C.errors, 0);
 }
 
 static void test_basic_requests(void)
@@ -315,6 +328,9 @@ static void test_pairing_flow(void)
     CHECK(memcmp(&F.adv_addr, &own0, sizeof(own0)) == 0);
     CHECK_EQ(F.adv_addr.val[5] & 0xC0, 0xC0);
     CHECK_EQ(F.led.mode, KBD_LED_BLINK_FAST);
+    /* profile 1 (blue) alternating between full and a quarter of the brightness */
+    CHECK(F.led.r2 == 0 && F.led.g2 == 0 && F.led.b2 == C.st.cfg.led_level / 4);
+    CHECK(F.led.b == C.st.cfg.led_level && F.led.b2 < F.led.b);
 
     kbd_core_ble_connected(&C, 5, &HOST_B); /* RPA-looking address before resolution */
     CHECK_EQ(C.link, KBD_LINK_CONNECTED);
@@ -332,6 +348,8 @@ static void test_pairing_flow(void)
     CHECK_EQ(C.link, KBD_LINK_SECURED);
     CHECK_EQ(pairing_result(), KBD_PAIR_SUCCESS);
     CHECK(!C.pairing);
+    CHECK(F.flash.count == 3 && F.flash.r == F.flash.g && F.flash.g == F.flash.b); /* white x3 */
+    CHECK_EQ(F.led.r2 | F.led.g2 | F.led.b2, 0); /* no more dim phase */
     CHECK(F.saves > saves);
     CHECK(F.saved.profiles[0].bonded);
     CHECK(memcmp(&F.saved.profiles[0].peer, &HOST_A, sizeof(HOST_A)) == 0);
@@ -346,7 +364,7 @@ static void test_pairing_flow(void)
     CHECK_EQ(F.nkbd, 1);
     CHECK_EQ(F.kbd[0][0], 2);
     CHECK_EQ(F.kbd[0][2], 0x0B);
-    CHECK(F.flashes >= 1);
+    CHECK(F.flash.count == 1 && F.flash.on_ms == 40 && F.flash.g > 0); /* white activity */
     uint8_t vol[2] = {0xE9, 0};
     CHECK_EQ(call(KBD_REQ_CONSUMER, vol, 2), KBD_ST_OK);
     CHECK_EQ(F.consumer[0], 0xE9);
@@ -377,6 +395,7 @@ static void test_pairing_failure_and_timeout(void)
     kbd_core_ble_encrypted(&C, 3, false, 0x04, &HOST_A);
     const frame_t *e = last_evt(KBD_EVT_PAIRING);
     CHECK(e && e->pl[1] == KBD_PAIR_FAILED && e->pl[2] == 0x04);
+    CHECK(F.flash.count == 3 && F.flash.r > 0 && F.flash.g == 0 && F.flash.b == 0); /* red x3 */
     CHECK(C.pairing); /* still open */
     CHECK_EQ(F.ndisconnects, 1);
     kbd_core_ble_disconnected(&C, 3, 0x05);
@@ -389,6 +408,7 @@ static void test_pairing_failure_and_timeout(void)
     kbd_core_tick(&C);
     CHECK(!C.pairing);
     CHECK_EQ(pairing_result(), KBD_PAIR_TIMEOUT);
+    CHECK(F.flashes == 2 && F.flash.count == 3 && F.flash.g == 0); /* red again */
     CHECK_EQ(C.link, KBD_LINK_IDLE);
     CHECK(!F.adv_on);
 }
@@ -540,6 +560,8 @@ static void test_keepalive_watchdog(void)
     CHECK_EQ(F.nkbd, nk + 1);
     CHECK(is_zero_report(F.kbd[nk]));
     CHECK_EQ(count_evt(KBD_EVT_WATCHDOG), 1);
+    CHECK(F.flash.count == 1 && F.flash.on_ms == 300 && F.flash.r == C.st.cfg.led_level &&
+          F.flash.g == 0); /* red, scaled to LED_LEVEL */
     F.now += 5000;
     kbd_core_tick(&C);
     CHECK_EQ(count_evt(KBD_EVT_WATCHDOG), 1); /* only once */
@@ -626,6 +648,145 @@ static void test_config(void)
     F.save_fail = true;
     led[1] = 10;
     CHECK_EQ(call(KBD_REQ_CONFIG_SET, led, 2), KBD_ST_STORAGE);
+    CHECK(C.errors & (1u << KBD_ERR_STORAGE));
+    const frame_t *e = last_evt(KBD_EVT_ERROR);
+    CHECK(e && e->len == 2 && e->pl[0] == KBD_ERR_STORAGE && e->pl[1] == 1);
+}
+
+static void test_errors(void)
+{
+    /* advertising failure: raised, shown, re-sent after HELLO, cleared by the next success */
+    boot(NULL);
+    pair(0, &HOST_A, 1);
+    F.adv_fail = true;
+    kbd_core_ble_disconnected(&C, 1, 0x08);
+    CHECK_EQ(C.link, KBD_LINK_ADVERTISING);
+    CHECK(C.errors & (1u << KBD_ERR_BLE));
+    const frame_t *e = last_evt(KBD_EVT_ERROR);
+    CHECK(e && e->pl[0] == KBD_ERR_BLE && e->pl[1] == 1);
+    CHECK_EQ(F.led.alert, C.st.cfg.led_level);
+    CHECK_EQ(F.led.mode, KBD_LED_BLINK_SLOW); /* the normal pattern stays underneath */
+
+    int n = count_evt(KBD_EVT_ERROR);
+    uint8_t hello[2] = {1, 1};
+    req(KBD_REQ_HELLO, hello, 2);
+    CHECK_EQ(count_evt(KBD_EVT_ERROR), n + 1);
+    e = last_evt(KBD_EVT_ERROR);
+    CHECK(e && e->pl[0] == KBD_ERR_BLE && e->pl[1] == 1);
+
+    F.adv_fail = false;
+    kbd_core_ble_adv_ended(&C); /* retry */
+    CHECK_EQ(C.errors, 0);
+    e = last_evt(KBD_EVT_ERROR);
+    CHECK(e && e->pl[0] == KBD_ERR_BLE && e->pl[1] == 0);
+    CHECK_EQ(F.led.alert, 0);
+    n = count_evt(KBD_EVT_ERROR);
+    req(KBD_REQ_HELLO, hello, 2);
+    CHECK_EQ(count_evt(KBD_EVT_ERROR), n); /* nothing to repeat */
+
+    /* BLE stack reset: red sequence, error until advertising is restored */
+    int fl = F.flashes;
+    kbd_core_ble_reset(&C, 2);
+    CHECK_EQ(F.flashes, fl + 1);
+    CHECK(F.flash.count == 3 && F.flash.g == 0);
+    CHECK(C.errors & (1u << KBD_ERR_BLE));
+    kbd_core_ble_adv_ended(&C); /* the platform reports this after the resync */
+    CHECK_EQ(C.errors, 0);
+
+    /* a connection also proves the radio works */
+    kbd_core_ble_reset(&C, 2);
+    kbd_core_ble_connected(&C, 2, &HOST_A);
+    CHECK_EQ(C.errors, 0);
+
+    /* storage: cleared by the next successful save */
+    boot(NULL);
+    F.save_fail = true;
+    uint8_t lvl[] = {KBD_CFG_LED_LEVEL, 40};
+    CHECK_EQ(call(KBD_REQ_CONFIG_SET, lvl, 2), KBD_ST_STORAGE);
+    CHECK_EQ(F.led.alert, 40);
+    F.save_fail = false;
+    lvl[1] = 0;
+    CHECK_EQ(call(KBD_REQ_CONFIG_SET, lvl, 2), KBD_ST_OK);
+    CHECK_EQ(C.errors, 0);
+
+    /* LED_LEVEL 0 means off: no overlay and no flashes, but the event still goes out */
+    F.adv_fail = true;
+    fl = F.flashes;
+    kbd_core_ble_reset(&C, 1);
+    CHECK(C.errors & (1u << KBD_ERR_BLE));
+    CHECK_EQ(F.led.alert, 0);
+    CHECK_EQ(F.led.mode, KBD_LED_OFF);
+    CHECK_EQ(F.flashes, fl);
+}
+
+static void sample(kbd_led_render_t *r, uint32_t t, uint8_t r0, uint8_t g0, uint8_t b0)
+{
+    uint8_t rgb[3];
+    kbd_led_render_sample(r, t, rgb);
+    CHECK(rgb[0] == r0 && rgb[1] == g0 && rgb[2] == b0);
+}
+
+static void test_led_render(void)
+{
+    kbd_led_render_t R;
+    kbd_led_render_init(&R);
+    sample(&R, 0, 0, 0, 0);
+
+    kbd_led_t l = {.r = 0, .g = 0, .b = 20, .mode = KBD_LED_SOLID};
+    kbd_led_render_set(&R, &l);
+    sample(&R, 777, 0, 0, 20);
+
+    l.mode = KBD_LED_BLINK_SLOW; /* 120 ms blip every second */
+    kbd_led_render_set(&R, &l);
+    sample(&R, 5000, 0, 0, 20);
+    sample(&R, 5119, 0, 0, 20);
+    sample(&R, 5120, 0, 0, 0);
+    sample(&R, 5999, 0, 0, 0);
+
+    l.mode = KBD_LED_BLINK_RARE; /* 120 ms blip every 3 s */
+    kbd_led_render_set(&R, &l);
+    sample(&R, 6000, 0, 0, 20);
+    sample(&R, 7000, 0, 0, 0);
+    sample(&R, 8000, 0, 0, 0);
+    sample(&R, 9000, 0, 0, 20);
+
+    l.mode = KBD_LED_BLINK_FAST; /* 2 Hz, alternating with colour 2 */
+    l.b2 = 5;
+    kbd_led_render_set(&R, &l);
+    sample(&R, 1000, 0, 0, 20);
+    sample(&R, 1249, 0, 0, 20);
+    sample(&R, 1250, 0, 0, 5);
+    sample(&R, 1500, 0, 0, 20);
+
+    /* error overlay: two red blinks with gaps at the start of every 2 s, then the pattern */
+    l.mode = KBD_LED_SOLID;
+    l.alert = 30;
+    kbd_led_render_set(&R, &l);
+    sample(&R, 4000, 30, 0, 0);
+    sample(&R, 4150, 0, 0, 0);
+    sample(&R, 4300, 30, 0, 0);
+    sample(&R, 4450, 0, 0, 0);
+    sample(&R, 4600, 0, 0, 20);
+    sample(&R, 5999, 0, 0, 20);
+
+    /* one-shot sequences win over the overlay; a short flash never cuts a longer one */
+    l.alert = 0;
+    kbd_led_render_set(&R, &l);
+    kbd_led_flash_t fail = {30, 0, 0, 3, 150, 150}; /* 750 ms */
+    kbd_led_flash_t key = {20, 20, 20, 1, 40, 0};
+    kbd_led_render_flash(&R, &fail, 10000);
+    sample(&R, 10000, 30, 0, 0);
+    kbd_led_render_flash(&R, &key, 10100);
+    sample(&R, 10149, 30, 0, 0);
+    sample(&R, 10150, 0, 0, 0);
+    sample(&R, 10300, 30, 0, 0);
+    sample(&R, 10749, 30, 0, 0);
+    sample(&R, 10750, 0, 0, 20); /* back to the steady pattern */
+    kbd_led_render_flash(&R, &key, 11000);
+    sample(&R, 11039, 20, 20, 20);
+    kbd_led_render_flash(&R, &fail, 11020); /* longer: replaces the key flash */
+    sample(&R, 11039, 30, 0, 0);
+    sample(&R, 11770, 0, 0, 20);
 }
 
 static void test_log_levels(void)
@@ -749,5 +910,7 @@ int main(void)
     RUN(test_log_levels);
     RUN(test_label_and_persistence);
     RUN(test_buttons_and_reboot);
+    RUN(test_errors);
+    RUN(test_led_render);
     T_DONE();
 }

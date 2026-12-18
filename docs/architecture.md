@@ -120,17 +120,39 @@ The UART0 console still gets plain-text logs on boards that expose it.
 ## Status LED
 
 The colour shows the active profile: 1 = blue, 2 = green, 3 = magenta. The pattern shows the
-link state:
+link state. Red only ever means an error and white only an acknowledgement, so neither can
+be mistaken for a profile.
 
 | state | LED |
 |---|---|
-| IDLE (no bond on this profile) | steady, half brightness |
-| ADVERTISING (waiting for bonded host) | short blip every second |
-| PAIRING window open | fast blink (4 Hz) |
+| IDLE (no bond on this profile: nothing to connect to) | dim blip every 3 s |
+| ADVERTISING (waiting for the bonded host) | short blip every second |
+| PAIRING window open | profile colour pulsing between full and a quarter of the brightness, 2 Hz |
 | CONNECTED / SECURED | steady, half brightness |
 | READY | steady |
 | SWITCHING | off |
-| key sent | brief white flicker |
-| keepalive watchdog fired | red flash |
 
-Brightness is set by the `led-level` config (0 = LED off).
+One-shot sequences, shown over the pattern:
+
+| event | LED |
+|---|---|
+| key sent | brief white flicker (40 ms) |
+| pairing succeeded | 3 quick white flashes |
+| pairing failed or timed out | 3 red blinks |
+| BLE stack reset | 3 red blinks |
+| keepalive watchdog fired | one 300 ms red flash |
+
+**Errors.** While an error is active, the LED shows two red blinks every 2 s on top of the
+normal pattern. Each error is cleared by the next success of what failed, and is reported to
+the PC as an `ERROR` event (repeated after `HELLO`, so `blekbd status` shows it):
+
+| error | raised when | cleared when |
+|---|---|---|
+| `BLE` | advertising could not start, or the BLE stack reset | advertising is restored (or deliberately stopped), or a host connects |
+| `STORAGE` | saving settings or bonds failed | the next save succeeds |
+
+The pattern timing lives in the portable core (`kbd/led.h`, `src/led.c`) and is covered by the
+host tests; `status_led.c` only samples it and writes the pixel.
+
+Brightness is set by the `led-level` config. Red and white are scaled by it too.
+`led-level 0` turns everything off, including errors (the `ERROR` events still go out).

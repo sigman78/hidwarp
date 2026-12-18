@@ -96,6 +96,7 @@ The rule: **keys are never swallowed when nobody receives them.**
 | host disconnects while forwarding | back to local, notification |
 | selected host not READY within 8 s | back to local, notification ("is it on and in range?") |
 | profile has no paired host / device not connected | forwarding is refused, notification |
+| device reports an error (`ERROR` event: BLE or storage) | notification; the clearing is logged (the device LED shows it as well) |
 | Ctrl+Alt+Del, UAC prompt (secure desktop) | keys held on the host are released (polled every 200 ms); forwarding stays on |
 | Win+L, session disconnect, sleep | back to local |
 | an elevated (admin) window has focus | Windows does not show that window's keys to a non-elevated hook, so they go to the window. Keys held on the host are released and the indicator says so; forwarding resumes when focus leaves |

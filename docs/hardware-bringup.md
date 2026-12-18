@@ -27,7 +27,8 @@ RGB LED.
 | `blekbd monitor`, then tap RESET | `device booted` and log lines appear; the CLI resynchronises after the ROM text | |
 | LED colour order | profile 2 (READY or IDLE) shows green. Blue can't tell the orders apart; green can. If green shows red, set `BLEKBD_LED_RGB_ORDER` | ✅ this board's LED takes **RGB** order: a GRB green frame showed red, even with timing to the WS2812B datasheet. `BLEKBD_LED_RGB_ORDER=y` is now in `sdkconfig.defaults`; green confirmed (2026-12-18) |
 | BOOT short press | profile cycles 1 → 2 → 3; colours blue → green → magenta | ✅ the BOOT button cycles the profiles. Each colour confirmed on its own with `blekbd select` after the RGB-order fix (2026-12-18): 1 blue, 2 green, 3 magenta. Two bugs found and fixed: (1) colours were indistinguishable at the old 1/8 idle brightness; (2) the LED did not repaint on an IDLE → IDLE profile switch, so it only changed after a RESET. The core test now covers that case |
-| BOOT held 3 s | pairing window opens on the active profile and the LED blinks fast. **This drops the profile's bond** | |
+| LED patterns (protocol 1.1) | profile with no bond: dim blip every 3 s; pairing window: profile colour pulsing bright/dim at 2 Hz; window timeout: 3 red blinks | ✅ on profile 3 (2026-12-18): magenta blip every 3 s, bright/dim pulse clearly visible, red blinks clearly distinct from magenta. An earlier colour ↔ white alternation was too bright and was replaced. Not yet seen on the board: white ×3 on pairing success, the watchdog flash, the error overlay (host-tested only) |
+| BOOT held 3 s | pairing window opens on the active profile; the LED pulses the profile colour between bright and dim at 2 Hz. **This drops the profile's bond** | |
 
 ## 2. Pairing (per host OS)
 
@@ -45,7 +46,7 @@ Also check:
 
 * **Just Works:** `blekbd config set pair-method justworks`.
 * **Pairing outside the window:** pairing must fail.
-* **BOOT long press (3 s):** opens the window, LED blinks fast.
+* **BOOT long press (3 s):** opens the window, LED pulses bright/dim in the profile colour.
 * **Advert from this Linux machine:** while pairing, `bluetoothctl scan le` should list "blekbd" with the profile's identity address.
 
 ## 3. Switching

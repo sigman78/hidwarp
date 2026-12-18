@@ -2,7 +2,7 @@
 #pragma once
 
 #define KBD_PROTO_MAJOR 1
-#define KBD_PROTO_MINOR 0
+#define KBD_PROTO_MINOR 1
 
 #define KBD_MAX_PAYLOAD 240
 #define KBD_MAX_BODY (2 + KBD_MAX_PAYLOAD + 2)
@@ -44,6 +44,13 @@ enum {
     KBD_EVT_PAIRING = 0xC5,
     KBD_EVT_LEDS = 0xC6,
     KBD_EVT_WATCHDOG = 0xC7,
+    KBD_EVT_ERROR = 0xC8, /* since 1.1 */
+};
+
+/* ERROR event codes. */
+enum {
+    KBD_ERR_BLE = 1,     /* advertising could not be (re)started, or the BLE stack reset */
+    KBD_ERR_STORAGE = 2, /* saving settings/bonds failed */
 };
 
 /* Status codes. */

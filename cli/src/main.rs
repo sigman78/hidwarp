@@ -285,6 +285,16 @@ fn set_label(dev: &Device, idx: u8, label: &str) -> Result<()> {
 
 fn print_status(dev: &Device, hello: &proto::Hello) -> Result<()> {
     let st = dev.status()?;
+    // The device repeats its active errors right after HELLO; they arrive before this reply.
+    let mut errors: Vec<u8> = vec![];
+    for ev in dev.drain_events() {
+        if let proto::Event::Error { code, active } = ev {
+            errors.retain(|&c| c != code);
+            if active {
+                errors.push(code);
+            }
+        }
+    }
     println!(
         "device:  {} (firmware {}, protocol {}.{})",
         hello.name, hello.fw, hello.major, hello.minor
@@ -303,6 +313,9 @@ fn print_status(dev: &Device, hello: &proto::Hello) -> Result<()> {
             if st.proto_mode == 0 { "boot" } else { "report" },
             leds_str(st.leds)
         );
+    }
+    for code in &errors {
+        println!("error:   {}", proto::error_name(*code));
     }
     println!();
     println!("  #  state   identity           host                         label");

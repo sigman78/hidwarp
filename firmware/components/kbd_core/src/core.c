@@ -187,13 +187,16 @@ static bool persist_valid(const kbd_persist_t *st)
            st->active < KBD_PROFILE_COUNT && memchr(st->cfg.name, 0, sizeof(st->cfg.name));
 }
 
+static void set_error(kbd_core_t *c, uint8_t code, bool on);
+
 static bool save(kbd_core_t *c)
 {
-    if (!c->p->save(c->p->ctx, &c->st)) {
+    bool ok = c->p->save(c->p->ctx, &c->st);
+    if (!ok) {
         LOGE("persist: save failed");
-        return false;
     }
-    return true;
+    set_error(c, KBD_ERR_STORAGE, !ok);
+    return ok;
 }
 
 static void own_addr(kbd_core_t *c, uint8_t idx, kbd_addr_t *out)
@@ -235,20 +238,23 @@ static void update_led(kbd_core_t *c)
     uint8_t r, g, b;
     kbd_profile_color(c->st.active, &r, &g, &b);
     unsigned lvl = c->st.cfg.led_level;
+    bool pulse = false; /* pairing: alternate the profile colour between bright and dim */
     switch (c->link) {
     case KBD_LINK_IDLE:
         lvl /= 2;
-        l.mode = KBD_LED_SOLID;
+        l.mode = KBD_LED_BLINK_RARE;
         break;
     case KBD_LINK_ADVERTISING:
         l.mode = KBD_LED_BLINK_SLOW;
         break;
     case KBD_LINK_PAIRING:
         l.mode = KBD_LED_BLINK_FAST;
+        pulse = true;
         break;
     case KBD_LINK_CONNECTED:
     case KBD_LINK_SECURED:
         l.mode = c->pairing ? KBD_LED_BLINK_FAST : KBD_LED_SOLID;
+        pulse = c->pairing;
         lvl /= 2;
         break;
     case KBD_LINK_READY:
@@ -268,6 +274,18 @@ static void update_led(kbd_core_t *c)
         l.r = (uint8_t)(r * lvl / 255);
         l.g = (uint8_t)(g * lvl / 255);
         l.b = (uint8_t)(b * lvl / 255);
+        if (pulse) {
+            unsigned dim = lvl / 4; /* same colour at a quarter of the brightness */
+            if (dim == 0) {
+                dim = 1;
+            }
+            l.r2 = (uint8_t)(r * dim / 255);
+            l.g2 = (uint8_t)(g * dim / 255);
+            l.b2 = (uint8_t)(b * dim / 255);
+        }
+    }
+    if (c->errors && c->st.cfg.led_level) {
+        l.alert = c->st.cfg.led_level;
     }
     if (!c->led_valid || memcmp(&l, &c->led, sizeof(l)) != 0) {
         c->led = l;
@@ -275,6 +293,54 @@ static void update_led(kbd_core_t *c)
         c->p->led(c->p->ctx, &l);
     }
 }
+
+static const char *error_name(uint8_t code)
+{
+    switch (code) {
+    case KBD_ERR_BLE: return "BLE";
+    case KBD_ERR_STORAGE: return "storage";
+    default: return "?";
+    }
+}
+
+static void emit_error(kbd_core_t *c, uint8_t code, bool on)
+{
+    uint8_t pl[2] = {code, on};
+    emit(c, KBD_EVT_ERROR, pl, sizeof(pl));
+}
+
+/* Raises or clears an error. Each error is cleared only by a later success of the same
+ * operation, and is shown as the red alert overlay while it is active. */
+static void set_error(kbd_core_t *c, uint8_t code, bool on)
+{
+    uint8_t bit = (uint8_t)(1u << code);
+    if (((c->errors & bit) != 0) == on) {
+        return;
+    }
+    c->errors = on ? (uint8_t)(c->errors | bit) : (uint8_t)(c->errors & ~bit);
+    if (on) {
+        LOGE("error: %s", error_name(code));
+    } else {
+        LOGI("error cleared: %s", error_name(code));
+    }
+    emit_error(c, code, on);
+    update_led(c);
+}
+
+/* One-shot LED sequences, scaled to LED_LEVEL (none when the LED is off). */
+static void flash(kbd_core_t *c, bool red, uint8_t count, uint16_t on_ms, uint16_t off_ms)
+{
+    uint8_t lvl = c->st.cfg.led_level;
+    if (!c->p->led_flash || lvl == 0) {
+        return;
+    }
+    kbd_led_flash_t f = {lvl, red ? 0 : lvl, red ? 0 : lvl, count, on_ms, off_ms};
+    c->p->led_flash(c->p->ctx, &f);
+}
+#define FLASH_ACTIVITY(c) flash(c, false, 1, 40, 0)
+#define FLASH_WATCHDOG(c) flash(c, true, 1, 300, 0)
+#define FLASH_OK(c) flash(c, false, 3, 80, 120)
+#define FLASH_FAIL(c) flash(c, true, 3, 150, 150)
 
 static void set_link(kbd_core_t *c, kbd_link_t l, uint8_t reason)
 {
@@ -302,6 +368,11 @@ static void emit_pairing(kbd_core_t *c, uint8_t result, uint8_t reason)
 {
     uint8_t pl[3] = {c->st.active, result, reason};
     emit(c, KBD_EVT_PAIRING, pl, sizeof(pl));
+    if (result == KBD_PAIR_SUCCESS) {
+        FLASH_OK(c);
+    } else if (result == KBD_PAIR_FAILED || result == KBD_PAIR_TIMEOUT) {
+        FLASH_FAIL(c);
+    }
 }
 
 /* Starts/stops advertising to match the active profile when no link is up.
@@ -313,16 +384,20 @@ static void refresh_adv_r(kbd_core_t *c, uint8_t reason)
     }
     kbd_addr_t own;
     own_addr(c, c->st.active, &own);
+    bool ok = true;
+    kbd_link_t l;
     if (c->pairing) {
-        c->p->adv_start(c->p->ctx, &own, true, c->st.cfg.name, c->st.cfg.pair_method);
-        set_link(c, KBD_LINK_PAIRING, reason);
+        ok = c->p->adv_start(c->p->ctx, &own, true, c->st.cfg.name, c->st.cfg.pair_method);
+        l = KBD_LINK_PAIRING;
     } else if (active(c)->bonded) {
-        c->p->adv_start(c->p->ctx, &own, false, c->st.cfg.name, c->st.cfg.pair_method);
-        set_link(c, KBD_LINK_ADVERTISING, reason);
+        ok = c->p->adv_start(c->p->ctx, &own, false, c->st.cfg.name, c->st.cfg.pair_method);
+        l = KBD_LINK_ADVERTISING;
     } else {
         c->p->adv_stop(c->p->ctx);
-        set_link(c, KBD_LINK_IDLE, reason);
+        l = KBD_LINK_IDLE;
     }
+    set_error(c, KBD_ERR_BLE, !ok);
+    set_link(c, l, reason);
 }
 
 static void refresh_adv(kbd_core_t *c)
@@ -580,6 +655,12 @@ static void dispatch(kbd_core_t *c, uint8_t type, uint8_t seq, const uint8_t *pl
             LOGD("hello from host proto %u.%u", pl[0], pl[1]);
         }
         respond(c, type, seq, KBD_ST_OK, d, n);
+        /* a PC that connects late still learns about errors raised before it */
+        for (uint8_t code = 0; code < 8; code++) {
+            if (c->errors & (1u << code)) {
+                emit_error(c, code, true);
+            }
+        }
         return;
     }
     case KBD_REQ_PING:
@@ -601,9 +682,8 @@ static void dispatch(kbd_core_t *c, uint8_t type, uint8_t seq, const uint8_t *pl
             for (int i = 0; i < 8; i++) {
                 c->held = c->held || (i != 1 && pl[i] != 0);
             }
-            if (c->held && c->p->led_flash) {
-                uint8_t w = c->st.cfg.led_level; /* activity blink: white */
-                c->p->led_flash(c->p->ctx, w, w, w);
+            if (c->held) {
+                FLASH_ACTIVITY(c);
             }
         }
         break;
@@ -805,9 +885,7 @@ void kbd_core_tick(kbd_core_t *c)
         LOGW("keepalive expired: releasing keys");
         release_all(c);
         emit(c, KBD_EVT_WATCHDOG, NULL, 0);
-        if (c->p->led_flash) {
-            c->p->led_flash(c->p->ctx, 255, 0, 0);
-        }
+        FLASH_WATCHDOG(c);
     }
     if (c->link == KBD_LINK_SWITCHING && connected(c) &&
         (uint32_t)(t - c->switch_started_ms) >= SWITCH_TIMEOUT_MS) {
@@ -830,6 +908,7 @@ void kbd_core_ble_connected(kbd_core_t *c, uint16_t conn, const kbd_addr_t *peer
     c->leds = 0;
     c->passkey_pending = false;
     clear_report(c);
+    set_error(c, KBD_ERR_BLE, false); /* a host connected, so the radio works */
     set_link(c, KBD_LINK_CONNECTED, 0);
 }
 
@@ -950,6 +1029,14 @@ void kbd_core_ble_proto_mode(kbd_core_t *c, uint16_t conn, uint8_t mode)
         c->proto_mode = mode;
         LOGD("host set %s protocol", mode ? "report" : "boot");
     }
+}
+
+void kbd_core_ble_reset(kbd_core_t *c, uint8_t reason)
+{
+    LOGW("BLE stack reset (reason %u)", reason);
+    FLASH_FAIL(c);
+    /* cleared once advertising is restored after the resync, or a host connects */
+    set_error(c, KBD_ERR_BLE, true);
 }
 
 bool kbd_core_pairing_allowed(const kbd_core_t *c, uint16_t conn)

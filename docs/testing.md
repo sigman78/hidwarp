@@ -31,6 +31,8 @@ The C tests build with ASan and UBSan; turn them off with `-DBLEKBD_SANITIZE=OFF
 * **Fake host by hand:** type commands on its stdin, e.g. `connect 1 11:22:33:44:55:66`,
   `encrypt 1 11:22:33:44:55:66`, `subscribe 1 1`, `passkey 1`, `leds 1 2`,
   `disconnect 1 19`, `button long`.
+* **Error injection:** `advfail 1` makes advertising starts fail (`advfail 0` undoes it);
+  `bt-reset [reason]` simulates a BLE stack reset followed by a working resync.
 * **Scripted host:** `--auto-host` pairs whenever the device is discoverable and reconnects to
   the identity it bonded.
 * **Persistence:** `--state FILE` keeps the device state (and the fake host's bond, in

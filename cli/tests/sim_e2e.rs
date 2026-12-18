@@ -4,7 +4,7 @@
 //! unless BLEKBD_REQUIRE_SIM=1.
 #![cfg(unix)]
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
@@ -82,6 +82,14 @@ impl Sim {
         let out = self.cli(args);
         assert!(out.status.success(), "blekbd {args:?} failed");
         String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    /// Sends a fake BLE host command to the simulator's stdin.
+    fn send(&mut self, cmd: &str) {
+        let stdin = self.child.stdin.as_mut().expect("sim stdin");
+        writeln!(stdin, "{cmd}").unwrap();
+        stdin.flush().unwrap();
+        thread::sleep(Duration::from_millis(100));
     }
 
     fn lines_matching(&self, prefix: &str) -> Vec<String> {
@@ -219,6 +227,27 @@ fn watchdog_releases_stuck_keys() {
     let out = sim.ok(&["monitor", "--duration", "1"]);
     assert!(out.contains("keepalive expired"), "{out}");
     assert_eq!(sim.lines_matching("KBD"), vec!["KBD conn=1 0000040000000000", "KBD conn=1 0000000000000000"]);
+    cleanup(&state);
+}
+
+#[test]
+fn errors_are_reported_and_cleared() {
+    let state = tmp_state("err");
+    let Some(mut sim) = start_sim(&state) else { return };
+    sim.ok(&["pair", "1", "--passkey", "1"]);
+    // the host drops the link and advertising cannot restart
+    sim.send("advfail 1");
+    sim.send("disconnect 1 0x13");
+    let st = sim.ok(&["status"]);
+    assert!(st.contains("error:   BLE"), "{st}");
+    assert!(sim.lines_matching("LED").last().unwrap().ends_with("alert=24"));
+    // a BLE stack reset followed by a working resync clears it again
+    sim.send("advfail 0");
+    sim.send("bt-reset 3");
+    let st = sim.ok(&["status"]);
+    assert!(!st.contains("error:"), "{st}");
+    assert!(sim.lines_matching("LED").last().unwrap().ends_with("alert=0"));
+    assert!(!sim.lines_matching("FLASH 24 0 0 x3").is_empty(), "red one-shot on reset");
     cleanup(&state);
 }
 

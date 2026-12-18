@@ -88,9 +88,9 @@ static uint32_t p_now(void *ctx)
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
-static void p_adv_start(void *ctx, const kbd_addr_t *own, bool disc, const char *name, uint8_t m)
+static bool p_adv_start(void *ctx, const kbd_addr_t *own, bool disc, const char *name, uint8_t m)
 {
-    ble_hid_adv_start(own, disc, name, m);
+    return ble_hid_adv_start(own, disc, name, m);
 }
 static void p_adv_stop(void *ctx) { ble_hid_adv_stop(); }
 static void p_disconnect(void *ctx, uint16_t conn) { ble_hid_disconnect(conn); }
@@ -109,7 +109,7 @@ static void p_pk(void *ctx, uint16_t conn, bool accept, uint32_t pk)
 static void p_del(void *ctx, const kbd_addr_t *a) { ble_hid_delete_bond(a); }
 static bool p_save(void *ctx, const kbd_persist_t *p) { return store_save(p); }
 static void p_led(void *ctx, const kbd_led_t *l) { status_led_set(l); }
-static void p_flash(void *ctx, uint8_t r, uint8_t g, uint8_t b) { status_led_flash(r, g, b); }
+static void p_flash(void *ctx, const kbd_led_flash_t *f) { status_led_flash(f); }
 static void p_log(void *ctx, int level, const char *text)
 {
     /* core's own logs: console only (the core already emits the LOG event) */
@@ -173,6 +173,9 @@ static void handle_msg(const app_msg_t *m)
         break;
     case MSG_PROTO_MODE:
         kbd_core_ble_proto_mode(&core, m->conn, m->a);
+        break;
+    case MSG_BLE_RESET:
+        kbd_core_ble_reset(&core, m->a);
         break;
     }
 }

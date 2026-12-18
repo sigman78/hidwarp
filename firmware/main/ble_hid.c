@@ -40,7 +40,9 @@ static void post(msg_kind_t kind, uint16_t conn, uint8_t a, uint8_t b, const ble
 
 static void on_reset(int reason)
 {
+    /* NimBLE host task: hand it to the core task, which owns kbd_core_t */
     ESP_LOGE(TAG, "host reset, reason %d", reason);
+    post(MSG_BLE_RESET, 0, (uint8_t)reason, 0, NULL);
 }
 
 static void on_sync(void)
@@ -93,7 +95,7 @@ void ble_hid_adv_stop(void)
     }
 }
 
-void ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *name,
+bool ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *name,
                        uint8_t pair_method)
 {
     ble_hid_adv_stop();
@@ -101,7 +103,7 @@ void ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *nam
     int rc = ble_hs_id_set_rnd(own->val);
     if (rc != 0) {
         ESP_LOGE(TAG, "set_rnd failed: %d", rc);
-        return;
+        return false;
     }
     ble_svc_gap_device_name_set(name);
 
@@ -125,7 +127,7 @@ void ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *nam
     rc = ble_gap_adv_set_fields(&f);
     if (rc != 0) {
         ESP_LOGE(TAG, "adv_set_fields: %d", rc);
-        return;
+        return false;
     }
     struct ble_hs_adv_fields sr = {0};
     sr.name = (const uint8_t *)name;
@@ -144,11 +146,12 @@ void ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *nam
     rc = ble_gap_adv_start(BLE_OWN_ADDR_RANDOM, NULL, BLE_HS_FOREVER, &p, gap_event, NULL);
     if (rc != 0) {
         ESP_LOGE(TAG, "adv_start: %d", rc);
-        return;
+        return false;
     }
     ESP_LOGI(TAG, "advertising as %02X:%02X:%02X:%02X:%02X:%02X (%s)", own->val[5], own->val[4],
              own->val[3], own->val[2], own->val[1], own->val[0],
              discoverable ? "discoverable" : "reconnect only");
+    return true;
 }
 
 /* ------------------------------------------------------------------ operations */

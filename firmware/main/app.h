@@ -16,6 +16,7 @@ typedef enum {
     MSG_PASSKEY_REQ,
     MSG_LEDS,
     MSG_PROTO_MODE,
+    MSG_BLE_RESET, /* a = reason */
 } msg_kind_t;
 
 #define MSG_RX_MAX 64
@@ -35,7 +36,8 @@ void app_post(const app_msg_t *m);
 
 /* --- ble_hid.c: GAP, advertising, security; platform BLE operations */
 void ble_hid_init(void (*on_synced)(void));
-void ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *name,
+/* Returns false if advertising could not be started. */
+bool ble_hid_adv_start(const kbd_addr_t *own, bool discoverable, const char *name,
                        uint8_t pair_method);
 void ble_hid_adv_stop(void);
 void ble_hid_disconnect(uint16_t conn);
@@ -58,7 +60,7 @@ int hid_gatt_notify_consumer(uint16_t conn, uint16_t usage);
 /* --- status_led.c */
 void status_led_init(void);
 void status_led_set(const kbd_led_t *led);
-void status_led_flash(uint8_t r, uint8_t g, uint8_t b);
+void status_led_flash(const kbd_led_flash_t *f);
 void status_led_render(uint32_t now_ms);
 
 /* --- button.c */

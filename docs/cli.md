@@ -19,7 +19,7 @@ Profiles are numbered **1–3** on the command line.
 
 | command | what it does |
 |---|---|
-| `status` | device name/firmware, active profile, link state, connected host, host LEDs, and a table of all profiles (identity, bonded host, label) |
+| `status` | device name/firmware, active profile, link state, connected host, host LEDs, active device errors, and a table of all profiles (identity, bonded host, label) |
 | `monitor [--duration S]` | streams events and firmware logs with timestamps |
 | `pair N [-t SECS] [-l LABEL] [--passkey CODE]` | opens the pairing window on profile N, which also makes it active, and guides you through pairing. When the host shows a 6-digit code, type it at the prompt. Ends when the host is READY |
 | `pair-cancel` | closes the pairing window |

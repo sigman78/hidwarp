@@ -14,6 +14,8 @@
  *   disconnect <conn> <reason>
  *   button short|long
  *   reboot
+ *   advfail <0|1>                make advertising starts fail (error injection)
+ *   bt-reset [reason]            BLE stack reset; the stack "resyncs" right away
  * --auto-host adds a scripted host (11:22:33:44:55:66) that pairs whenever the device is
  * discoverable (using the passkey the CLI sends) and reconnects to the identity it bonded.
  * With --state, the fake host's bond is kept in FILE.host so it also survives restarts.
@@ -197,12 +199,20 @@ static void p_write(void *ctx, const uint8_t *d, size_t n)
     }
 }
 static uint32_t p_now(void *ctx) { return now_ms(); }
-static void p_adv_start(void *ctx, const kbd_addr_t *own, bool disc, const char *name, uint8_t m)
+static bool adv_fail;
+
+static bool p_adv_start(void *ctx, const kbd_addr_t *own, bool disc, const char *name, uint8_t m)
 {
+    if (adv_fail) {
+        adv_on = false;
+        out("ADV_START failed");
+        return false;
+    }
     adv_on = true;
     adv_addr = *own;
     out("ADV_START addr=%s disc=%d name=%s method=%u", fmt_addr(own), disc, name, m);
     auto_on_adv(disc, m);
+    return true;
 }
 static void p_adv_stop(void *ctx)
 {
@@ -263,13 +273,15 @@ static bool p_save(void *ctx, const kbd_persist_t *p)
 }
 static void p_led(void *ctx, const kbd_led_t *l)
 {
-    static const char *const m[] = {"off", "solid", "blink_slow", "blink_fast"};
-    out("LED %u %u %u %s", l->r, l->g, l->b, m[l->mode]);
+    static const char *const m[] = {"off", "solid", "blink_slow", "blink_fast", "blink_rare"};
+    const char *mode = (unsigned)l->mode < sizeof(m) / sizeof(m[0]) ? m[l->mode] : "?";
+    out("LED %u %u %u %s alt=%u,%u,%u alert=%u", l->r, l->g, l->b, mode, l->r2, l->g2, l->b2,
+        l->alert);
 }
-static void p_flash(void *ctx, uint8_t r, uint8_t g, uint8_t b)
+static void p_flash(void *ctx, const kbd_led_flash_t *f)
 {
     if (!quiet) {
-        out("FLASH %u %u %u", r, g, b);
+        out("FLASH %u %u %u x%u %u/%u ms", f->r, f->g, f->b, f->count, f->on_ms, f->off_ms);
     }
 }
 static void p_log(void *ctx, int level, const char *text)
@@ -421,6 +433,11 @@ static void stdin_command(char *line)
         kbd_core_button(&core, !strcmp(a1, "long") ? KBD_BUTTON_LONG : KBD_BUTTON_SHORT);
     } else if (!strcmp(cmd, "reboot")) {
         p_reboot(NULL);
+    } else if (!strcmp(cmd, "advfail") && n >= 2) {
+        adv_fail = atoi(a1) != 0;
+    } else if (!strcmp(cmd, "bt-reset")) {
+        kbd_core_ble_reset(&core, (uint8_t)(n >= 2 ? atoi(a1) : 0));
+        kbd_core_ble_adv_ended(&core); /* resync: the firmware reports this from on_sync */
     } else {
         out("ERR bad command: %s", line);
     }

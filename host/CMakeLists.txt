@@ -16,7 +16,7 @@ if(BLEKBD_SANITIZE)
 endif()
 
 set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/components/kbd_core)
-add_library(kbd_core STATIC ${CORE_DIR}/src/frame.c ${CORE_DIR}/src/core.c)
+add_library(kbd_core STATIC ${CORE_DIR}/src/frame.c ${CORE_DIR}/src/core.c ${CORE_DIR}/src/led.c)
 target_include_directories(kbd_core PUBLIC ${CORE_DIR}/include)
 
 enable_testing()

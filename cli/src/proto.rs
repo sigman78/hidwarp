@@ -1,7 +1,7 @@
 //! Host-link framing and message types. Spec: docs/protocol.md.
 
 pub const PROTO_MAJOR: u8 = 1;
-pub const PROTO_MINOR: u8 = 0;
+pub const PROTO_MINOR: u8 = 1;
 pub const MAX_PAYLOAD: usize = 240;
 pub const MAX_BODY: usize = 2 + MAX_PAYLOAD + 2;
 pub const MAX_WIRE: usize = MAX_BODY + MAX_BODY / 254 + 1 + 1;
@@ -37,6 +37,7 @@ pub mod evt {
     pub const PAIRING: u8 = 0xC5;
     pub const LEDS: u8 = 0xC6;
     pub const WATCHDOG: u8 = 0xC7;
+    pub const ERROR: u8 = 0xC8; // since 1.1
 }
 
 pub mod cfg {
@@ -389,6 +390,8 @@ pub enum Event {
     Watchdog,
     /// Error response to a fire-and-forget (seq 0) request. Synthesised by the host side.
     NoWaitError { req: u8, status: u8 },
+    /// Device error raised or cleared (ERROR event, protocol 1.1).
+    Error { code: u8, active: bool },
     Unknown(Frame),
 }
 
@@ -397,6 +400,17 @@ pub const PAIR_SUCCESS: u8 = 1;
 pub const PAIR_FAILED: u8 = 2;
 pub const PAIR_TIMEOUT: u8 = 3;
 pub const PAIR_CANCELLED: u8 = 4;
+
+pub const ERR_BLE: u8 = 1;
+pub const ERR_STORAGE: u8 = 2;
+
+pub fn error_name(code: u8) -> &'static str {
+    match code {
+        ERR_BLE => "BLE (advertising could not start, or the BLE stack reset)",
+        ERR_STORAGE => "storage (saving settings or bonds failed)",
+        _ => "unknown",
+    }
+}
 
 impl Event {
     pub fn parse(f: &Frame) -> Event {
@@ -421,6 +435,7 @@ impl Event {
             }
             evt::LEDS => (|| Some(Event::Leds { profile: r.u8()?, leds: r.u8()? }))(),
             evt::WATCHDOG => Some(Event::Watchdog),
+            evt::ERROR => (|| Some(Event::Error { code: r.u8()?, active: r.u8()? != 0 }))(),
             _ => None,
         };
         ev.unwrap_or_else(|| Event::Unknown(f.clone()))
@@ -493,6 +508,10 @@ impl std::fmt::Display for Event {
             Event::Watchdog => write!(f, "keepalive expired: device released all keys"),
             Event::NoWaitError { req, status } => {
                 write!(f, "request 0x{req:02x} (no-wait) failed: {}", status_name(*status))
+            }
+            Event::Error { code, active: true } => write!(f, "error: {}", error_name(*code)),
+            Event::Error { code, active: false } => {
+                write!(f, "error cleared: {}", error_name(*code))
             }
             Event::Unknown(fr) => write!(f, "unknown event 0x{:02x} {:02x?}", fr.ty, fr.payload),
         }

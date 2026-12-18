@@ -1,4 +1,4 @@
-# blekbd host link protocol (v1.0)
+# blekbd host link protocol (v1.1)
 
 The protocol carries commands between the **PC** (CLI, later the Windows capture app) and the
 **device** (ESP32-C6 firmware) over a byte stream: the C6's native USB Serial/JTAG port (a
@@ -189,11 +189,17 @@ stops stuck keys when the PC app crashes. A PC that holds keys down must send a 
 | 0xC5 | `PAIRING`         | `profile:u8 result:u8 reason:u8`                                   |
 | 0xC6 | `LEDS`            | `profile:u8 leds:u8` (host's NumLock=1, CapsLock=2, ScrollLock=4…) |
 | 0xC7 | `WATCHDOG`        | – (keys released because the PC went silent)                       |
+| 0xC8 | `ERROR`           | `code:u8 active:u8` (since 1.1; active errors are repeated after `HELLO`) |
 
 `PAIRING.result`: 0 = `OPENED`, 1 = `SUCCESS`, 2 = `FAILED`, 3 = `TIMEOUT`, 4 = `CANCELLED`.
 `reason` is the BLE security error code, or 0.
 
 `LINK.reason` is the low byte of the HCI disconnect reason, or 0.
+
+`ERROR.code`: 1 = `BLE` (advertising could not start, or the BLE stack reset), 2 = `STORAGE`
+(saving settings or bonds failed). `active` is 1 when the error is raised and 0 when it clears.
+Right after the `HELLO` response the device sends `ERROR … 1` for every error still active, so
+a PC that connects late learns about it.
 
 ## 5. Typical flows
 
@@ -224,3 +230,5 @@ PC  KEYBOARD 00 00 00 00..
   * Receivers ignore unknown events.
   * The device answers unknown requests with `UNKNOWN_CMD`.
 * A change to existing layouts is a **major** bump.
+
+History: 1.1 added the `ERROR` event.

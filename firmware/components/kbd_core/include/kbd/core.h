@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "kbd/frame.h"
+#include "kbd/led.h"
 #include "kbd/proto.h"
 
 #ifdef __cplusplus
@@ -51,18 +52,6 @@ typedef struct {
 } kbd_persist_t;
 
 typedef enum {
-    KBD_LED_OFF = 0,
-    KBD_LED_SOLID,
-    KBD_LED_BLINK_SLOW, /* ~1 Hz: waiting for the bonded host */
-    KBD_LED_BLINK_FAST, /* ~4 Hz: pairing window open */
-} kbd_led_mode_t;
-
-typedef struct {
-    uint8_t r, g, b;
-    kbd_led_mode_t mode;
-} kbd_led_t;
-
-typedef enum {
     KBD_BUTTON_SHORT, /* next profile */
     KBD_BUTTON_LONG,  /* pair active profile */
 } kbd_button_t;
@@ -74,8 +63,9 @@ typedef struct {
     void (*write)(void *ctx, const uint8_t *data, size_t len);
     uint32_t (*now_ms)(void *ctx);
     /* BLE. adv_start must (re)start connectable advertising using `own` as the device
-     * address (static random); discoverable = general-discoverable flag + pairing allowed. */
-    void (*adv_start)(void *ctx, const kbd_addr_t *own, bool discoverable, const char *name,
+     * address (static random); discoverable = general-discoverable flag + pairing allowed.
+     * Returns false if advertising could not be started. */
+    bool (*adv_start)(void *ctx, const kbd_addr_t *own, bool discoverable, const char *name,
                       uint8_t pair_method);
     void (*adv_stop)(void *ctx);
     void (*disconnect)(void *ctx, uint16_t conn);
@@ -86,8 +76,8 @@ typedef struct {
     /* misc */
     bool (*save)(void *ctx, const kbd_persist_t *p);
     void (*led)(void *ctx, const kbd_led_t *led);
-    void (*led_flash)(void *ctx, uint8_t r, uint8_t g, uint8_t b); /* optional */
-    void (*log)(void *ctx, int level, const char *text);           /* optional console */
+    void (*led_flash)(void *ctx, const kbd_led_flash_t *f); /* optional one-shot sequence */
+    void (*log)(void *ctx, int level, const char *text);    /* optional console */
     void (*reboot)(void *ctx);
 } kbd_platform_t;
 
@@ -115,6 +105,7 @@ typedef struct {
     uint32_t last_rx_ms;
 
     uint8_t evt_seq;
+    uint8_t errors; /* active KBD_ERR_* as bits (1 << code) */
     kbd_led_t led;
     bool led_valid;
 } kbd_core_t;
@@ -146,6 +137,8 @@ void kbd_core_ble_subscribed(kbd_core_t *c, uint16_t conn, bool enabled);
 void kbd_core_ble_passkey_request(kbd_core_t *c, uint16_t conn);
 void kbd_core_ble_leds(kbd_core_t *c, uint16_t conn, uint8_t leds);
 void kbd_core_ble_proto_mode(kbd_core_t *c, uint16_t conn, uint8_t mode);
+/* The BLE stack reset itself (it resyncs and then reports adv_ended). */
+void kbd_core_ble_reset(kbd_core_t *c, uint8_t reason);
 /* Whether (re)pairing may proceed right now (pairing window open on this conn). */
 bool kbd_core_pairing_allowed(const kbd_core_t *c, uint16_t conn);
 
