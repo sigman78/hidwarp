@@ -15,7 +15,7 @@ installed on the hosts.
 
 ## Features
 
-* ⌨️ **Switch with one key:**
+* **Switch with one key:**
 
   | keys | action |
   |---|---|
@@ -23,10 +23,10 @@ installed on the hosts.
   | <kbd>Right Ctrl</kbd> + <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | type on host 1, 2 or 3 |
   | <kbd>Right Ctrl</kbd> + <kbd>0</kbd> | back to Windows |
 
-* 🌐 **Keys map by position:** the host's own layout applies. Media keys work too.
-* 🔗 **Three pairing profiles,** each with its own BLE identity. Pairing happens only in an
+* **Keys map by position:** the host's own layout applies. Media keys work too.
+* **Three pairing profiles,** each with its own BLE identity. Pairing happens only in an
   explicit window, with passkey entry or Just Works, from the tray app.
-* 💡 **Status LED** on the board: the colour shows the profile (🔵 1, 🟢 2, 🟣 3), the
+* **Status LED** on the board: the colour shows the profile (🔵 1, 🟢 2, 🟣 3), the
   pattern shows the link state, and 🔴 means an error. The <kbd>BOOT</kbd> button switches
   or pairs profiles.
 
