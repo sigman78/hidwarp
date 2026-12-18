@@ -11,6 +11,8 @@ build/
 # Rust
 cli/target/
 tray/target/
+tray-cpp/build/
+.cache/
 
 # Python
 __pycache__/

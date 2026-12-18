@@ -20,6 +20,7 @@ firmware/                   ESP-IDF project (ESP32-C6)
 host/                       native build of the core: unit tests + PTY simulator
 cli/                        Rust crate: `hidwarp` library + CLI binary
 tray/                       Rust crate: `hidwarp-tray`, the Windows forwarding app (docs/tray.md)
+tray-cpp/                   the same app in C++ (experiment, tray-cpp/README.md)
 tools/                      setup.sh / env.sh (repo-local toolchains in .sdk/)
 ```
 

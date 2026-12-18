@@ -1,0 +1,2 @@
+// Exe icon (written by mkico at build time). The manifest is embedded by CMake.
+1 ICON "hidwarp.ico"

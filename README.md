@@ -36,6 +36,7 @@ flowchart LR
 | `firmware/` | ESP32-C6 firmware (ESP-IDF v6.0, NimBLE): HID over GATT, profiles, pairing, keepalive watchdog | [firmware](docs/firmware.md), [architecture](docs/architecture.md) |
 | `cli/` | `hidwarp` CLI and library (Rust; Windows, Linux, macOS): status, pairing, typing, monitor, config | [CLI](docs/cli.md) |
 | `tray/` | `hidwarp-tray`, the Windows app (Rust, Win32) | [tray app](docs/tray.md) |
+| `tray-cpp/` | the same app in C++23 on plain Win32, an experiment to compare the two | [README](tray-cpp/README.md) |
 | `host/` | the firmware core built natively: unit tests and a PTY simulator | [testing](docs/testing.md) |
 | `proto/` | protocol reference and shared test vectors | [protocol](docs/protocol.md) |
 
