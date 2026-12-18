@@ -8,9 +8,10 @@ keyboard ─▶ Windows PC ──USB──▶ ESP32-C6 ══BLE══▶ host 1
             (blekbd app)        (blekbd fw)
 ```
 
-**Status:** phase 1. This includes the firmware, the protocol, a test CLI and a simulator.
-Host-side tests pass, and it is verified on an ESP32-C6 with an Android phone (pairing, typing,
-reconnect, switching). Other hosts are pending. See [docs/plan.md](docs/plan.md).
+**Status:** phase 2. Phase 1 delivered the firmware, the protocol, a test CLI and a simulator;
+it is verified on an ESP32-C6 with an Android phone and a Linux host (pairing, typing, reconnect,
+switching). Phase 2 adds the Windows tray app, which forwards the PC's keyboard and has been
+verified with Android. See [docs/plan.md](docs/plan.md).
 
 ## Features
 
@@ -29,6 +30,14 @@ request/response and events. See [docs/protocol.md](docs/protocol.md).
 **`blekbd` CLI** (Rust, Windows/Linux/macOS): `status`, `monitor`, `pair`, `select`,
 `unpair`, `type`, `key`, `media`, `live`, `config`, `ping`, …
 
+**`blekbd-tray`** (Rust, Windows): a low-level keyboard hook that forwards the PC's
+keyboard to the selected host.
+
+* Tap Right Ctrl to toggle; Right Ctrl+1/2/3 or 0 to pick a host or go local.
+* Tray icon, an on-screen indicator, a pairing dialog, and Caps Lock mirrored to the PC's
+  keyboard LED.
+* Falls back to local whenever keys could be lost. See [docs/tray.md](docs/tray.md).
+
 ## Quick start
 
 ```bash
@@ -42,6 +51,13 @@ cli/target/release/blekbd type -w 5 "hello"
 
 No board? Run `make sim` and point the CLI at the printed PTY.
 
+On Windows:
+
+```powershell
+cd tray; cargo build --release
+.\target\release\blekbd-tray.exe --port COM4   # the port is remembered
+```
+
 ## Docs
 
 | doc | contents |
@@ -51,6 +67,7 @@ No board? Run `make sim` and point the CLI at the printed PTY.
 | [protocol](docs/protocol.md) | host-link wire format and messages |
 | [firmware](docs/firmware.md) | build/flash, board options, limitations |
 | [CLI](docs/cli.md) | commands and key names |
+| [tray app](docs/tray.md) | Windows keyboard forwarding: hotkeys, menu, pairing, safety |
 | [testing](docs/testing.md) | test layers, simulator |
 | [setup](docs/setup.md) | toolchains |
 | [hardware bring-up](docs/hardware-bringup.md) | checklist for real boards and hosts |

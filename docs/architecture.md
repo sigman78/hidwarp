@@ -19,6 +19,7 @@ firmware/                   ESP-IDF project (ESP32-C6)
     status_led.c, button.c, store.c
 host/                       native build of the core: unit tests + PTY simulator
 cli/                        Rust crate: `blekbd` library + CLI binary
+tray/                       Rust crate: `blekbd-tray`, the Windows forwarding app (docs/tray.md)
 tools/                      setup.sh / env.sh (repo-local toolchains in .sdk/)
 ```
 

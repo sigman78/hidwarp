@@ -13,6 +13,10 @@ make test      # everything below that runs without hardware
 | C core: state machine | boot, all requests and their error codes, seq-0 semantics, pairing (passkey, failure, timeout, cancel), rejection outside the window, exclusive switching, switch timeout, identity rotation, host moved between profiles, keepalive watchdog, unpair, config validation, log levels and event seq, persistence reload, buttons | `host/tests/test_core.c` against a recording fake platform |
 | Rust codec + keys | shared vectors, COBS, deframer, chord parsing, US-layout text, consumer names | `cargo test` (unit + `tests/vectors.rs`) |
 | End to end | the **CLI binary** against the **real core** in the simulator, through a PTY, with a scripted BLE host: pair with passkey → type → chords → media → reboot with persisted state → auto-reconnect; select exclusivity and NOT_READY; unpair rotating the identity; watchdog releasing a stuck key; rejected passkey; config and Just Works | `cli/tests/sim_e2e.rs` |
+| Tray: key mapping | scan code + extended flag → HID usage for every key group, AltGr's fake LCtrl, fake shifts, Pause vs NumLock, media keys | `tray/src/scancode.rs` |
+| Tray: routing engine | key-up follows key-down across mode changes, keys held before forwarding, RCtrl tap/chord/hotkeys (never forwarded), rollover, auto-repeat, media keys, release | `tray/src/engine.rs` |
+| Tray: device worker | against an in-process fake device speaking the real framing: SELECT and READY, seq-0 reports with PING keepalive, keys typed while connecting replayed in order (or dropped on timeout), host link drop → local + RELEASE_ALL, unpaired profile refused, READY timeout, unplug → local → reconnect, port release, Caps mirroring and restore, pairing (passkey, label) | `tray/src/worker/tests.rs` (`make test-tray`) |
+| Tray: Windows glue | hook install, injected scan codes through hook → engine → worker, clean `--exit` | manual: `blekbd-tray --dump --accept-injected`, see [tray.md](tray.md) |
 | Firmware build | compiles for esp32c6 with `-Werror` | `make fw` |
 | Hardware | pairing and typing with real hosts | manual, [hardware-bringup.md](hardware-bringup.md) |
 
@@ -40,7 +44,9 @@ cli/target/debug/blekbd -p /dev/pts/N pair 1 --passkey 123456   # terminal 2
 ## Not covered here
 
 * Real BLE: radio, NimBLE security, host OS behaviour.
-* The USB CDC driver on Windows.
+* The USB CDC driver on Windows (checked by hand: `blekbd ping`, 0.2 ms round trip).
 * `blekbd live`, which needs an interactive terminal.
+* The tray's Win32 UI: menu, overlay, pairing dialog, secure desktop and session events.
 
-The Windows CLI build is only type-checked (`make cli-win`).
+The simulator end-to-end tests need a PTY, so they run on Linux only. On Windows,
+`cargo test` in `cli/` skips them.

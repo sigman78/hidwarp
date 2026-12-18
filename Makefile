@@ -5,7 +5,7 @@ CARGO := PATH=$$HOME/.cargo/bin:$$PATH cargo
 UV    := .sdk/bin/uv
 PORT  ?=
 
-.PHONY: help setup sim test host test-host test-cli test-proto vectors fw flash monitor cli cli-win clean
+.PHONY: help setup sim test host test-host test-cli test-tray test-proto vectors fw flash monitor cli cli-win tray clean
 
 help:
 	@echo "make setup       install uv, Python and ESP-IDF into .sdk/"
@@ -14,6 +14,7 @@ help:
 	@echo "make flash       flash firmware (PORT=/dev/ttyACM0 optional)"
 	@echo "make monitor     stream device events with the CLI"
 	@echo "make cli         build the CLI (release)"
+	@echo "make tray        build the Windows tray app (release; on Windows)"
 	@echo "make sim         run the simulator (prints its PTY path)"
 
 setup:
@@ -36,7 +37,11 @@ vectors:
 test-cli: host
 	cd cli && BLEKBD_REQUIRE_SIM=1 $(CARGO) test
 
-test: test-proto test-host test-cli
+# tray: key mapping, routing engine, device worker against a fake device (any OS)
+test-tray:
+	cd tray && $(CARGO) test
+
+test: test-proto test-host test-cli test-tray
 
 sim: host
 	host/build/blekbd_sim --auto-host --state host/build/sim-state.bin
@@ -54,9 +59,13 @@ cli:
 
 cli-win:
 	cd cli && $(CARGO) check --target x86_64-pc-windows-gnu --all-targets
+	cd tray && $(CARGO) check --target x86_64-pc-windows-gnu --all-targets
+
+tray:
+	cd tray && $(CARGO) build --release
 
 monitor: cli
 	cli/target/release/blekbd $(if $(PORT),--port $(PORT)) monitor
 
 clean:
-	rm -rf host/build firmware/build cli/target
+	rm -rf host/build firmware/build cli/target tray/target

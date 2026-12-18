@@ -1,0 +1,3 @@
+# Closest to the style of ../cli (which predates rustfmt use).
+use_small_heuristics = "Max"
+max_width = 110

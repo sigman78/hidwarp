@@ -31,13 +31,18 @@ Ubuntu) or `uucp` (Arch), then log out and back in:
 sudo usermod -aG dialout $USER
 ```
 
-## Windows (CLI only)
+## Windows (CLI and tray app)
 
-* Install Rust (MSVC toolchain), then `cd cli && cargo build --release`.
+* Install Rust with the MSVC toolchain (the Visual Studio Build Tools provide `link.exe`).
+  No developer shell is needed: the tray's `build.rs` writes its resources itself.
+* `cd cli && cargo build --release` and `cd tray && cargo build --release`. Run `cargo test`
+  in each.
 * The ESP32-C6 USB Serial/JTAG uses the built-in Windows CDC driver and shows up as a COM
-  port.
-* For firmware work on Windows, use the ESP-IDF Windows installer (v6.0.x), or build on
-  Linux and flash with `esptool` / `idf.py -p COMx flash`.
+  port. `blekbd ports` lists candidates.
+* The firmware is not needed for host-side work. For firmware work on Windows, use an
+  existing ESP-IDF v6.0.x install (its `export.ps1`, then `idf.py build`) rather than
+  `tools/setup.sh`, or build on Linux and flash with `idf.py -p COMx flash`. The project
+  pins v6.0.3; building with another 6.0.x release has not been tried.
 
 ## Python scripts
 

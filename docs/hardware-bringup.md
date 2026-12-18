@@ -21,8 +21,8 @@ RGB LED.
 | `make flash PORT=…` | flash OK. If not, hold BOOT, tap RESET, release BOOT, retry | ✅ auto-reset worked, no buttons needed |
 | After reset, the LED | half-brightness blue (profile 1, idle) | ✅ GPIO8, GRB order correct |
 | `blekbd status` | `profile 1 IDLE`, three empty profiles with distinct identities | ✅ auto-detected the port; identities C9:FA:55:8B:A6:5C / C4:FA:5A:73:A5:07 / FF:FA:5F:5B:A3:B2 |
-| `blekbd ping -n 100` | low latency | ✅ min 0.15, avg 0.19, max 0.24 ms |
-| **Port open must not reset the chip.** The port is exclusive, so you can't monitor and run commands at once. Instead: `pair 1 -t 40`, then run `status` several times | the pairing window survives and its countdown continues | ✅ Linux: 28 → 27 → 26 s across 3 reopens. Windows: TBD |
+| `blekbd ping -n 100` | low latency | ✅ Linux: min 0.15, avg 0.19, max 0.24 ms. Windows 10: 500 pings, min 0.14, avg 0.21, max 0.30 ms, after the switch to overlapped I/O. With `serialport`'s synchronous handle it was avg 88, max 249 ms |
+| **Port open must not reset the chip.** The port is exclusive, so you can't monitor and run commands at once. Instead: `pair 1 -t 40`, then run `status` several times | the pairing window survives and its countdown continues | ✅ Linux: 28 → 27 → 26 s across 3 reopens. ✅ Windows 10 (COM4, 2026-12-18): `monitor` after open shows no `device booted`, and repeated `status` keeps the link state |
 | Advertisement from another machine while pairing (`bluetoothctl scan le`) | "blekbd" at profile 1's identity | ✅ `C9:FA:55:8B:A6:5C blekbd`, RSSI −30 dBm |
 | `blekbd monitor`, then tap RESET | `device booted` and log lines appear; the CLI resynchronises after the ROM text | |
 | LED colour | blue for profile 1. If it's red or green, set `BLEKBD_LED_RGB_ORDER` | |
@@ -65,3 +65,17 @@ Also check:
 | Long `type` (1000 chars) | no lost or duplicated characters on the host | |
 | `blekbd raw 0000040000000000`, then wait | 'a' repeats on the host until the watchdog releases it after 2 s | |
 | Boot protocol (BIOS/UEFI setup, if available) | keys work before the OS loads | |
+
+## 5. Windows tray app (`blekbd-tray`)
+
+| step | expected | result |
+|---|---|---|
+| `--dump --no-block`, Right Ctrl tap | forwards to the last profile; the host reconnects | ✅ Android READY 0.4 s after the tap (profile 1 selected from profile 3) |
+| Typing while forwarding | reports reach the host; auto-repeat is left to the host | ✅ digits, two keys overlapping, Backspace held (one down report, host repeats) |
+| Exit while a key is held | device releases all keys; Caps Lock restored | ✅ `--exit` with Backspace held: mode → local, RELEASE_ALL |
+| Indicator | pill at the top centre in the profile colour | ✅ "→ Host 1 (phone)", blue |
+| Blocking mode: Right Ctrl+1/2/0, tap toggle, chords (Right Ctrl+C on the host) | keys only on the selected side; nothing sticks | |
+| Caps Lock on the host | the PC keyboard's Caps LED follows the host; restored on return to local | |
+| Ctrl+Alt+Del, Win+L, admin window focused | host keys released; local after Win+L; indicator notes the admin window | |
+| Unplug the device while forwarding | back to local at once, notification, reconnects after replug | |
+| Pair from the tray (passkey) | dialog: countdown → passkey → paired, label stored | |
