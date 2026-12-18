@@ -581,7 +581,7 @@ impl App {
             let header = match snap.map(|s| &s.conn) {
                 Some(Conn::Connected { port, fw, name }) => format!("{name} on {port} (fw {fw})"),
                 Some(Conn::Paused) => "Port released for other tools".into(),
-                Some(Conn::Searching(why)) => format!("Device not connected: {}", truncate(why, 60)),
+                Some(Conn::Searching(_)) => "Device not connected (details in the log)".into(),
                 None => "Starting…".into(),
             };
             add(m, MF_STRING | MF_GRAYED, 0, &header);
@@ -654,10 +654,6 @@ impl App {
             m
         }
     }
-}
-
-fn truncate(s: &str, n: usize) -> String {
-    if s.chars().count() <= n { s.to_string() } else { s.chars().take(n).collect::<String>() + "…" }
 }
 
 /// Shows the tray menu and runs the chosen command. Runs outside any `APP` borrow: the
