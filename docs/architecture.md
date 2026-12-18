@@ -5,7 +5,7 @@
 ```
 docs/                       this documentation
 proto/
-  blekbd_proto.py           reference framing implementation and vector generator (uv)
+  hidwarp_proto.py           reference framing implementation and vector generator (uv)
   vectors.txt               shared framing test vectors (C, Rust and Python all check them)
 firmware/                   ESP-IDF project (ESP32-C6)
   components/kbd_core/      portable C core, with no ESP-IDF APIs
@@ -18,8 +18,8 @@ firmware/                   ESP-IDF project (ESP32-C6)
     hid_gatt.c                HID-over-GATT + Device Information + Battery services
     status_led.c, button.c, store.c
 host/                       native build of the core: unit tests + PTY simulator
-cli/                        Rust crate: `blekbd` library + CLI binary
-tray/                       Rust crate: `blekbd-tray`, the Windows forwarding app (docs/tray.md)
+cli/                        Rust crate: `hidwarp` library + CLI binary
+tray/                       Rust crate: `hidwarp-tray`, the Windows forwarding app (docs/tray.md)
 tools/                      setup.sh / env.sh (repo-local toolchains in .sdk/)
 ```
 
@@ -144,7 +144,7 @@ One-shot sequences, shown over the pattern:
 
 **Errors.** While an error is active, the LED shows two red blinks every 2 s on top of the
 normal pattern. Each error is cleared by the next success of what failed, and is reported to
-the PC as an `ERROR` event (repeated after `HELLO`, so `blekbd status` shows it):
+the PC as an `ERROR` event (repeated after `HELLO`, so `hidwarp status` shows it):
 
 | error | raised when | cleared when |
 |---|---|---|
@@ -156,3 +156,19 @@ host tests; `status_led.c` only samples it and writes the pixel.
 
 Brightness is set by the `led-level` config. Red and white are scaled by it too.
 `led-level 0` turns everything off, including errors (the `ERROR` events still go out).
+
+## Design decisions
+
+| decision | why |
+|---|---|
+| ESP-IDF v6.0 + NimBLE | Current IDF with C6 support. NimBLE is lighter than Bluedroid and gives direct GATT control. |
+| Own HID GATT table (not `esp_hidd`) | Per-connection notify, boot protocol, LED output callbacks, full control. |
+| Binary COBS + CRC protocol over USB Serial/JTAG | Self-synchronising, survives ROM boot text, and is checked. Logs travel in-band as `LOG` events, so one cable is enough. |
+| The PC sends full HID key state, not characters | Physical keys map one-to-one; the host's layout decides what they type. |
+| 3 exclusive profiles, one identity each | Matches multi-device keyboards. Inactive hosts see the keyboard as offline and don't fight over it. Identities are derived (stable across reboots) and rotate on unpair. |
+| Pairing only in an explicit window, passkey entry by default | No drive-by pairing: the user types the host's code on the PC. |
+| Portable C core + PTY simulator | Most of the logic is tested on the PC without hardware or a radio. |
+| Rust CLI and tray app, raw Win32 via `windows-sys` | One native binary each with no runtime; the tray reuses the CLI library (port discovery, request/response, events). |
+| Right Ctrl as the host key | Ctrl+Alt+N collides with AltGr. Right Ctrl exists on most keyboards (unlike Pause or Scroll Lock) and is rarely needed alone. It is held back from the host until a chord forms. |
+| The hook thread is the mode authority | Mode changes from the menu, the worker and hotkeys go through one ordered channel with the key reports, so a switch cannot overtake a key. |
+| Fall back to local whenever keys could be lost | A swallowed key that reaches nobody is the worst failure for a keyboard. |

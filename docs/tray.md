@@ -1,25 +1,25 @@
-# `blekbd-tray`: Windows keyboard forwarding
+# `hidwarp-tray`: Windows keyboard forwarding
 
 A tray app that turns the PC's own keyboard into a software KVM. Keys go either to Windows
-(**local**) or to one of the BLE hosts paired with the blekbd device (**forwarding**). Nothing
+(**local**) or to one of the BLE hosts paired with the HIDWarp device (**forwarding**). Nothing
 is installed on the hosts.
 
 ## Build and run
 
 ```powershell
 cd tray
-cargo build --release          # -> tray\target\release\blekbd-tray.exe (one file, ~0.5 MB)
-.\target\release\blekbd-tray.exe --port COM4
+cargo build --release          # -> tray\target\release\hidwarp-tray.exe (one file, ~0.5 MB)
+.\target\release\hidwarp-tray.exe --port COM5   # your port; remembered
 ```
 
 * Needs Rust with the MSVC toolchain, nothing else. No IDF and no Visual Studio developer
   shell: `build.rs` writes the manifest and icon resources itself.
-* `--port COMx` is remembered (in `HKCU\Software\blekbd\tray`), so later starts, including
+* `--port COMx` is remembered (in `HKCU\Software\hidwarp\tray`), so later starts, including
   *Start with Windows*, use it. Without a saved port the app probes every ESP32 USB
   Serial/JTAG port (`303A:1001`) with a HELLO frame. Use `--port` if another Espressif board
   is attached. `--port auto` forgets the saved port.
 * Only one program can hold the port. While the app runs, use **Release port for the CLI**
-  in the menu before running `blekbd` commands, then untick it.
+  in the menu before running `hidwarp` commands, then untick it.
 
 ## Using it
 
@@ -67,18 +67,18 @@ state comes back on return to local.
 
 ## Menu
 
-* Device line: name, port, firmware, or why it is not connected.
+* Device line: name, port and firmware, or "Device not connected" (the reason is in the log).
 * **Keys stay on Windows**, **1 / 2 / 3** (label, or `not paired`; link state of the active
   profile). Unpaired profiles are greyed out.
-* **Pair a host ▸ Profile N…**: opens the pairing dialog (replaces `blekbd pair`).
+* **Pair a host ▸ Profile N…**: opens the pairing dialog (replaces `hidwarp pair`).
   1. Enter an optional name for the host and click **Start**. The app switches to local,
      because you type the passkey on Windows.
-  2. On the host, add "blekbd" in its Bluetooth settings. A countdown shows how long the
+  2. On the host, add "HIDWarp" in its Bluetooth settings. A countdown shows how long the
      window stays open.
   3. If the host shows a 6-digit passkey, type it and press Enter (with `pair-method
      justworks` there is none).
   4. The dialog reports the result. Pairing a profile that already has a host replaces it.
-* **Unpair ▸ Profile N…**: forgets the host after a confirmation. Also remove "blekbd" from
+* **Unpair ▸ Profile N…**: forgets the host after a confirmation. Also remove "HIDWarp" from
   that host's Bluetooth settings.
 * **Release port for the CLI**, **Start with Windows** (`HKCU\…\Run`), **Open log**,
   **Exit**.
@@ -110,9 +110,9 @@ Injected input, such as the on-screen keyboard or remote-control tools, always s
 
 | what | where |
 |---|---|
-| log | `%LOCALAPPDATA%\blekbd\tray.log` (rotated at 1 MB; menu → Open log) |
-| saved port, last profile | `HKCU\Software\blekbd\tray` (`Port`, `LastProfile`) |
-| autostart | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `blekbd-tray` |
+| log | `%LOCALAPPDATA%\hidwarp\tray.log` (rotated at 1 MB; menu → Open log) |
+| saved port, last profile | `HKCU\Software\hidwarp\tray` (`Port`, `LastProfile`) |
+| autostart | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `hidwarp-tray` |
 
 ## Test options
 
@@ -143,6 +143,5 @@ Injected input, such as the on-screen keyboard or remote-control tools, always s
 * **Testing:** `engine.rs`, `scancode.rs`, `worker.rs` and `icon.rs` have no Windows code.
   The worker tests run it against an in-process fake device that speaks the real protocol.
   `make test-tray` runs them on any OS.
-* **Serial on Windows:** the library uses overlapped I/O (`cli/src/winserial.rs`). With
-  `serialport`'s synchronous handle, each write waited behind the reader's pending read:
-  88 ms average and 250 ms worst per round trip, against 0.2 ms now.
+* **Serial on Windows:** the library uses overlapped I/O (`cli/src/winserial.rs`), so a
+  write never waits behind the reader's pending read (0.2 ms round trip).

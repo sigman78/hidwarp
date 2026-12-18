@@ -38,7 +38,7 @@ sudo usermod -aG dialout $USER
 * `cd cli && cargo build --release` and `cd tray && cargo build --release`. Run `cargo test`
   in each.
 * The ESP32-C6 USB Serial/JTAG uses the built-in Windows CDC driver and shows up as a COM
-  port. `blekbd ports` lists candidates.
+  port. `hidwarp ports` lists candidates.
 * The firmware is not needed for host-side work. For firmware work on Windows, use an
   existing ESP-IDF v6.0.x install (its `export.ps1`, then `idf.py build`) rather than
   `tools/setup.sh`, or build on Linux and flash with `idf.py -p COMx flash`. The project
@@ -49,5 +49,5 @@ sudo usermod -aG dialout $USER
 Repo scripts carry inline metadata (PEP 723) and run through uv:
 
 ```bash
-.sdk/bin/uv run proto/blekbd_proto.py check
+.sdk/bin/uv run proto/hidwarp_proto.py check
 ```

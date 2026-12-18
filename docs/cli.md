@@ -1,16 +1,16 @@
-# `blekbd` CLI
+# `hidwarp` CLI
 
 A native command-line tool for Windows, Linux and macOS. It is built from `cli/`:
 
 ```bash
-cd cli && cargo build --release      # -> cli/target/release/blekbd(.exe)
+cd cli && cargo build --release      # -> cli/target/release/hidwarp(.exe)
 ```
 
 ## Port selection
 
 By default the CLI picks the single serial port with USB VID:PID `303A:1001` (the ESP32
 USB Serial/JTAG). To choose a port yourself, use `--port COM5` or `--port /dev/ttyACM0`, or
-set `BLEKBD_PORT`. `blekbd ports` lists USB serial ports (`--all` for every port) and marks candidates with `*`.
+set `HIDWARP_PORT`. `hidwarp ports` lists USB serial ports (`--all` for every port) and marks candidates with `*`.
 Only one program can hold the port at a time (it is opened exclusively).
 
 ## Commands
@@ -23,7 +23,7 @@ Profiles are numbered **1–3** on the command line.
 | `monitor [--duration S]` | streams events and firmware logs with timestamps |
 | `pair N [-t SECS] [-l LABEL] [--passkey CODE]` | opens the pairing window on profile N, which also makes it active, and guides you through pairing. When the host shows a 6-digit code, type it at the prompt. Ends when the host is READY |
 | `pair-cancel` | closes the pairing window |
-| `unpair N\|all` | forgets the host(s) and rotates the identity. Also remove "blekbd" from the host's Bluetooth settings |
+| `unpair N\|all` | forgets the host(s) and rotates the identity. Also remove "HIDWarp" from the host's Bluetooth settings |
 | `select N` | makes profile N active. The current host is released and disconnected, and N's host reconnects |
 | `label N TEXT` | sets a profile label (≤ 16 bytes) |
 | `disconnect` | drops the current link. The bonded host reconnects |
@@ -59,9 +59,9 @@ Modifiers: `ctrl`, `shift`, `alt`, `win`/`gui`/`cmd`/`super`, and the right-hand
 ## Example session
 
 ```text
-$ blekbd pair 1 --label work-pc
+$ hidwarp pair 1 --label work-pc
 Pairing window open on profile 1 for 60 s.
-On the host, open Bluetooth settings and add the device "blekbd".
+On the host, open Bluetooth settings and add the device "HIDWarp".
   profile 1: PAIRING
   profile 1: CONNECTED host 4C:...
 Enter the 6-digit passkey shown on the host (empty = reject): 482913
@@ -69,9 +69,9 @@ Bonded.
   profile 1: SECURED host 4C:...
 Profile 1 ready: host 4C:... (public).
 
-$ blekbd type -w 5 "hello from blekbd"
-$ blekbd select 2
-$ blekbd status
+$ hidwarp type -w 5 "hello from hidwarp"
+$ hidwarp select 2
+$ hidwarp status
 ```
 
 ## Library

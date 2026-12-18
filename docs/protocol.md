@@ -1,6 +1,6 @@
-# blekbd host link protocol (v1.1)
+# HIDWarp host link protocol (v1.1)
 
-The protocol carries commands between the **PC** (CLI, later the Windows capture app) and the
+The protocol carries commands between the **PC** (CLI and tray app) and the
 **device** (ESP32-C6 firmware) over a byte stream: the C6's native USB Serial/JTAG port (a
 CDC-ACM COM port, VID `303A` PID `1001`). Baud rate settings are ignored by that port.
 
@@ -16,7 +16,7 @@ Design goals:
 
 Three implementations must agree byte for byte:
 
-* `proto/blekbd_proto.py`, the reference implementation and vector generator
+* `proto/hidwarp_proto.py`, the reference implementation and vector generator
 * `firmware/components/kbd_core` in C
 * `cli/src/proto` in Rust
 
@@ -164,7 +164,7 @@ rejects the pairing.
 
 | key | name           | value                                    | default        |
 |-----|----------------|------------------------------------------|----------------|
-| 1   | `NAME`         | `str8`, ≤ 24 bytes                       | `blekbd`       |
+| 1   | `NAME`         | `str8`, ≤ 24 bytes                       | `HIDWarp`       |
 | 2   | `PAIR_METHOD`  | `u8`: 0 = passkey entry, 1 = Just Works  | 0              |
 | 3   | `KEEPALIVE_MS` | `u16`, 0 = disabled                      | 2000           |
 | 4   | `LOG_LEVEL`    | `u8`: 0 none, 1 err, 2 warn, 3 info, 4 debug | 3          |
@@ -208,7 +208,7 @@ a PC that connects late learns about it.
 ```
 PC  PAIR_START p=1 t=60          → OK
 dev→ LINK p=1 PAIRING;  PAIRING p=1 OPENED
-    (user picks "blekbd" in the host's Bluetooth settings; the host shows 123456)
+    (user picks "HIDWarp" in the host's Bluetooth settings; the host shows 123456)
 dev→ LINK p=1 CONNECTED;  PASSKEY_REQUEST p=1
 PC  PASSKEY accept=1 123456      → OK
 dev→ LINK p=1 SECURED;  PROFILE{1 bonded};  PAIRING p=1 SUCCESS
