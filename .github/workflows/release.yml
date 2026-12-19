@@ -55,6 +55,9 @@ jobs:
         run: |
           New-Item -ItemType Directory $env:NAME, dist | Out-Null
           Copy-Item tray/target/release/hidwarp-tray.exe, cli/target/release/hidwarp.exe $env:NAME
+          Copy-Item LICENSE $env:NAME/LICENSE.txt
+          python tools/licenses.py windows $env:NAME/THIRD-PARTY-LICENSES.txt
+          if ($LASTEXITCODE) { exit 1 }
           Compress-Archive $env:NAME "dist/$env:NAME.zip"
       - uses: actions/upload-artifact@v7
         with:
@@ -78,9 +81,10 @@ jobs:
           mkdir dist
           cd firmware
           idf.py build
-          # everything in one image for a new board, and the app alone for an update
-          idf.py merge-bin -o "$GITHUB_WORKSPACE/dist/$NAME-full.bin"
-          cp build/hidwarp.bin "$GITHUB_WORKSPACE/dist/$NAME-update.bin"
+          # One file for new boards and updates. Unlike .bin, HEX has gaps, so flashing it leaves
+          # the NVS partition (pairings, settings) alone.
+          idf.py merge-bin -f hex -o "$GITHUB_WORKSPACE/dist/$NAME.hex"
+          python ../tools/licenses.py firmware "$GITHUB_WORKSPACE/dist/$NAME-third-party-licenses.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: firmware
@@ -109,8 +113,7 @@ jobs:
           | file | what |
           |---|---|
           | \`hidwarp-$V-windows-x64.zip\` | \`hidwarp-tray.exe\` (the tray app) and \`hidwarp.exe\` (the command-line tool) |
-          | \`hidwarp-$V-esp32c6-full.bin\` | firmware for a new board, written at \`0x0\`. **Erases pairings and settings** |
-          | \`hidwarp-$V-esp32c6-update.bin\` | firmware update for a board that already runs HIDWarp, written at \`0x10000\`. Keeps pairings |
+          | \`hidwarp-$V-esp32c6.hex\` | the firmware, for new boards and for updates. Updating keeps pairings and settings |
 
           [How to install](https://github.com/$GH_REPO#install)
           NOTES

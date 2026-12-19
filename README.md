@@ -50,11 +50,11 @@ Download the files from the [latest release](https://github.com/sigman78/hidwarp
    your port and the downloaded file:
 
    ```powershell
-   # new board (erases pairings and settings)
-   python -m esptool --chip esp32c6 -p COM5 write-flash 0x0 hidwarp-0.1.0-esp32c6-full.bin
-   # update a board that already runs HIDWarp (keeps them)
-   python -m esptool --chip esp32c6 -p COM5 write-flash 0x10000 hidwarp-0.1.0-esp32c6-update.bin
+   python -m esptool --chip esp32c6 -p COM5 write-flash 0x0 hidwarp-0.1.0-esp32c6.hex
    ```
+
+   The same command updates a board later and keeps its pairings and settings. Exit the tray
+   app first, because it holds the port.
 
 2. **Start the tray app:** unzip the Windows file and run `hidwarp-tray.exe`. The programs are
    not signed, so Windows may show a SmartScreen warning.
@@ -78,3 +78,7 @@ Tray app on Windows (Rust):
 cd tray; cargo build --release
 .\target\release\hidwarp-tray.exe --port COM5   # your port; remembered
 ```
+
+## License
+
+[MIT](LICENSE). Releases include the licenses of the third-party software they contain.
