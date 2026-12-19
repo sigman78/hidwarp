@@ -43,7 +43,10 @@ def crates():
                      if f.is_file() and f.name.upper().startswith(("LICENSE", "COPYING", "NOTICE"))]
             url = f"https://crates.io/crates/{p['name']}/{p['version']}"
             found[f"{p['name']} {p['version']} ({p['license']}), {url}"] = sorted(files)
-    return found
+    # A few crates ship no text. Where Apache-2.0 is among their licenses, its text is always the same.
+    apache = next(f for n, files in found.items() if n.startswith("anyhow ")
+                  for f in files if f.name == "LICENSE-APACHE")
+    return {n: files or ([apache] if "Apache-2.0" in n else []) for n, files in found.items()}
 
 
 def main():

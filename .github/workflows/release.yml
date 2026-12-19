@@ -42,7 +42,6 @@ jobs:
     env:
       # no Visual C++ runtime needed on the user's PC
       RUSTFLAGS: -C target-feature=+crt-static
-      NAME: hidwarp-${{ needs.version.outputs.version }}-windows-x64
     steps:
       - uses: actions/checkout@v7
       - run: cargo test --release --locked
@@ -53,12 +52,10 @@ jobs:
         working-directory: cli
       - shell: pwsh
         run: |
-          New-Item -ItemType Directory $env:NAME, dist | Out-Null
-          Copy-Item tray/target/release/hidwarp-tray.exe, cli/target/release/hidwarp.exe $env:NAME
-          Copy-Item LICENSE $env:NAME/LICENSE.txt
-          python tools/licenses.py windows $env:NAME/THIRD-PARTY-LICENSES.txt
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item tray/target/release/hidwarp-tray.exe, cli/target/release/hidwarp.exe dist
+          python tools/licenses.py windows dist/licenses-windows.txt
           if ($LASTEXITCODE) { exit 1 }
-          Compress-Archive $env:NAME "dist/$env:NAME.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -84,16 +81,43 @@ jobs:
           # One file for new boards and updates. Unlike .bin, HEX has gaps, so flashing it leaves
           # the NVS partition (pairings, settings) alone.
           idf.py merge-bin -f hex -o "$GITHUB_WORKSPACE/dist/$NAME.hex"
-          python ../tools/licenses.py firmware "$GITHUB_WORKSPACE/dist/$NAME-third-party-licenses.txt"
+          python ../tools/licenses.py firmware "$GITHUB_WORKSPACE/dist/licenses-firmware.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: firmware
           path: dist/*
           if-no-files-found: error
 
+  # The zip has everything: programs, firmware, and flash-board.cmd to put it on the board.
+  package:
+    needs: [version, windows, firmware]
+    runs-on: ubuntu-latest
+    env:
+      NAME: hidwarp-${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: in
+          merge-multiple: true
+      - run: |
+          zip="$NAME-windows-x64"
+          mkdir "$zip" dist
+          cat in/licenses-windows.txt in/licenses-firmware.txt > dist/THIRD-PARTY-LICENSES.txt
+          cp in/*.exe in/*.hex tools/flash-board.cmd dist/THIRD-PARTY-LICENSES.txt "$zip"
+          cp LICENSE "$zip/LICENSE.txt"
+          cp in/*.hex dist
+          zip -r "dist/$zip.zip" "$zip"
+          cd dist && sha256sum -- * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist/*
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: [version, test, windows, firmware]
+    needs: [version, test, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,16 +128,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          name: release
           path: dist
-          merge-multiple: true
       - run: |
           cd dist
-          sha256sum -- * > SHA256SUMS.txt
           cat > ../notes.md <<NOTES
           | file | what |
           |---|---|
-          | \`hidwarp-$V-windows-x64.zip\` | \`hidwarp-tray.exe\` (the tray app) and \`hidwarp.exe\` (the command-line tool) |
-          | \`hidwarp-$V-esp32c6.hex\` | the firmware, for new boards and for updates. Updating keeps pairings and settings |
+          | \`hidwarp-$V-windows-x64.zip\` | **Start here.** The tray app, the command-line tool and the firmware. Unzip, plug in the board and run \`flash-board.cmd\` |
+          | \`hidwarp-$V-esp32c6.hex\` | only the firmware, for other flashing tools |
 
           [How to install](https://github.com/$GH_REPO#install)
           NOTES

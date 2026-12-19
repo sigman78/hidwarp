@@ -43,22 +43,18 @@ installed on the hosts.
 
 ## Install
 
-Download the files from the [latest release](https://github.com/sigman78/hidwarp/releases/latest).
+You need a Windows PC, an ESP32-C6 board with USB-C and a USB cable that carries data.
 
-1. **Flash the board** (ESP32-C6 with USB-C) using Espressif's
-   [esptool](https://docs.espressif.com/projects/esptool/): `pip install esptool`, then with
-   your port and the downloaded file:
+1. Download `hidwarp-…-windows-x64.zip` from the
+   [latest release](https://github.com/sigman78/hidwarp/releases/latest) and unzip it.
+2. Plug in the board and double-click **`flash-board.cmd`**. It writes the firmware and starts
+   the tray app. The files are not signed, so Windows may ask whether to run them.
+3. Right-click the tray icon → **Pair a host**. See [tray app](docs/tray.md).
 
-   ```powershell
-   python -m esptool --chip esp32c6 -p COM5 write-flash 0x0 hidwarp-0.1.0-esp32c6.hex
-   ```
+To update later, do the same with the new zip. Pairings and settings are kept.
 
-   The same command updates a board later and keeps its pairings and settings. Exit the tray
-   app first, because it holds the port.
-
-2. **Start the tray app:** unzip the Windows file and run `hidwarp-tray.exe`. The programs are
-   not signed, so Windows may show a SmartScreen warning.
-3. **Pair a host:** right-click the tray icon → **Pair a host**. See [tray app](docs/tray.md).
+On other systems, write the `.hex` file with [esptool](https://docs.espressif.com/projects/esptool/):
+`python -m esptool --chip esp32c6 write-flash 0x0 hidwarp-….hex`.
 
 ## Build from source
 
