@@ -46,7 +46,10 @@ bootloader by itself, hold **BOOT**, tap **RESET**, then release BOOT.
   3. emit `BOOT`
   4. advertise the active profile: reconnect mode if it is bonded, otherwise stay idle
 * **Encryption:** right after connecting, the device sends a Security Request. After
-  encryption it asks for a 7.5–15 ms connection interval with latency 0.
+  encryption it asks for a 7.5–15 ms connection interval with latency 0. Two seconds after
+  the host subscribes it asks for 7.5 ms, and for 7.5–15 ms again if the link is still slower
+  (at most 4 of these follow-up requests per connection). The host decides; `hidwarp monitor` shows the result as
+  `conn params: itvl …`.
 * **Protocol mode:** the HID **boot protocol** is supported (Boot Keyboard Input/Output
   characteristics). Reports go to whichever mode the host selected. Consumer reports are
   dropped in boot mode.

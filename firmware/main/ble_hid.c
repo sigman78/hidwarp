@@ -28,6 +28,63 @@ void ble_hid_set_pairing_window(bool open)
 
 static int gap_event(struct ble_gap_event *ev, void *arg);
 
+/* ------------------------------------------------------------------ connection interval
+ * A key waits for the next connection event, so the interval bounds the radio's share of the
+ * typing latency. The host decides it; we can only ask. 7.5-15 ms is requested as soon as the
+ * link is encrypted. Once the host has subscribed and had time to finish its setup (some
+ * hosts refuse or postpone requests until then) we ask for 7.5 ms, and ask for 7.5-15 ms
+ * again if the link is still slower than that. All of this runs in the NimBLE host task. */
+
+#define ITVL_FAST 6  /* 7.5 ms, the minimum */
+#define ITVL_OK 12   /* 15 ms */
+#define ITVL_SETTLE_MS 2000
+#define ITVL_MAX_TRIES 4 /* per connection: don't argue with a host that keeps refusing */
+
+static struct ble_npl_callout itvl_timer;
+static uint16_t itvl_conn;
+static uint8_t itvl_tries;
+static bool itvl_fast_tried;
+
+static int request_itvl(uint16_t conn, uint16_t max)
+{
+    struct ble_gap_upd_params up = {
+        .itvl_min = ITVL_FAST, .itvl_max = max, .latency = 0, .supervision_timeout = 400};
+    int rc = ble_gap_update_params(conn, &up);
+    if (rc != 0 && rc != BLE_HS_EALREADY) {
+        ESP_LOGW(TAG, "conn params request (max %.2f ms) failed: %d", max * 1.25, rc);
+    }
+    return rc;
+}
+
+static void itvl_reset(void)
+{
+    ble_npl_callout_stop(&itvl_timer);
+    itvl_tries = 0;
+    itvl_fast_tried = false;
+}
+
+static void itvl_arm(uint16_t conn)
+{
+    itvl_conn = conn;
+    ble_npl_callout_reset(&itvl_timer, ble_npl_time_ms_to_ticks32(ITVL_SETTLE_MS));
+}
+
+static void itvl_check(struct ble_npl_event *ev)
+{
+    struct ble_gap_conn_desc d;
+    if (itvl_tries >= ITVL_MAX_TRIES || ble_gap_conn_find(itvl_conn, &d) != 0 ||
+        d.conn_itvl <= ITVL_FAST || (itvl_fast_tried && d.conn_itvl <= ITVL_OK)) {
+        return;
+    }
+    int rc = request_itvl(itvl_conn, itvl_fast_tried ? ITVL_OK : ITVL_FAST);
+    if (rc == 0) {
+        itvl_tries++;
+        itvl_fast_tried = true; /* the outcome arrives as BLE_GAP_EVENT_CONN_UPDATE */
+    } else if (rc == BLE_HS_EALREADY) {
+        itvl_arm(itvl_conn); /* the previous request is still pending (NimBLE ends it in 40 s) */
+    }
+}
+
 static void post(msg_kind_t kind, uint16_t conn, uint8_t a, uint8_t b, const ble_addr_t *addr)
 {
     app_msg_t m = {.kind = (uint8_t)kind, .conn = conn, .a = a, .b = b};
@@ -69,6 +126,7 @@ void ble_hid_init(void (*on_synced)(void))
 {
     synced_cb = on_synced;
     ESP_ERROR_CHECK(nimble_port_init());
+    ble_npl_callout_init(&itvl_timer, nimble_port_get_dflt_eventq(), itvl_check, NULL);
 
     ble_hs_cfg.reset_cb = on_reset;
     ble_hs_cfg.sync_cb = on_sync;
@@ -210,6 +268,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
             break;
         }
         hid_gatt_reset_conn();
+        itvl_reset();
         if (ble_gap_conn_find(ev->connect.conn_handle, &d) == 0) {
             post(MSG_CONNECTED, ev->connect.conn_handle, 0, 0, &d.peer_id_addr);
         }
@@ -219,6 +278,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 
     case BLE_GAP_EVENT_DISCONNECT:
         hid_gatt_reset_conn();
+        itvl_reset();
         post(MSG_DISCONNECTED, ev->disconnect.conn.conn_handle,
              (uint8_t)(ev->disconnect.reason & 0xFF), 0, NULL);
         break;
@@ -233,10 +293,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         }
         if (ev->enc_change.status == 0) {
             post(MSG_ENCRYPTED, ev->enc_change.conn_handle, 1, 0, &d.peer_id_addr);
-            /* keyboard-friendly link: 7.5-15 ms interval */
-            struct ble_gap_upd_params up = {
-                .itvl_min = 6, .itvl_max = 12, .latency = 0, .supervision_timeout = 400};
-            ble_gap_update_params(ev->enc_change.conn_handle, &up);
+            request_itvl(ev->enc_change.conn_handle, ITVL_OK);
         } else {
             post(MSG_ENCRYPTED, ev->enc_change.conn_handle, 0,
                  (uint8_t)(ev->enc_change.status & 0xFF), &d.peer_id_addr);
@@ -248,6 +305,9 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
                                   ev->subscribe.cur_notify)) {
             post(MSG_SUBSCRIBED, ev->subscribe.conn_handle, hid_gatt_kbd_notify_enabled(), 0,
                  NULL);
+            if (hid_gatt_kbd_notify_enabled()) {
+                itvl_arm(ev->subscribe.conn_handle);
+            }
         }
         break;
 
@@ -270,8 +330,13 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 
     case BLE_GAP_EVENT_CONN_UPDATE:
         if (ble_gap_conn_find(ev->conn_update.conn_handle, &d) == 0) {
-            ESP_LOGI(TAG, "conn params: itvl %.2f ms, latency %d, timeout %d ms",
-                     d.conn_itvl * 1.25, d.conn_latency, d.supervision_timeout * 10);
+            ESP_LOGI(TAG, "conn params: itvl %.2f ms, latency %d, timeout %d ms (status %d)",
+                     d.conn_itvl * 1.25, d.conn_latency, d.supervision_timeout * 10,
+                     ev->conn_update.status);
+            /* refused, or the host slowed the link down later */
+            if (hid_gatt_kbd_notify_enabled() && d.conn_itvl > ITVL_OK) {
+                itvl_arm(ev->conn_update.conn_handle);
+            }
         }
         break;
 
