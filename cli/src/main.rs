@@ -11,6 +11,8 @@ use hidwarp::device::{self, Device};
 use hidwarp::keys;
 use hidwarp::proto::{self, Event, Link, cfg, req};
 
+#[cfg(feature = "flash")]
+mod flash;
 mod live;
 
 #[derive(Parser)]
@@ -39,6 +41,18 @@ enum Cmd {
         /// Also list non-USB ports (e.g. /dev/ttyS*).
         #[arg(long)]
         all: bool,
+    },
+    /// Write the firmware to the board (also the first time). Keeps pairings and settings.
+    #[cfg(feature = "flash")]
+    Flash {
+        /// Firmware file (.hex). Default: the one next to this program.
+        file: Option<std::path::PathBuf>,
+        /// Don't ask before writing.
+        #[arg(short, long)]
+        yes: bool,
+        /// Check the file and find the board, but write nothing.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Show device info, active profile, link state and all profiles.
     Status,
@@ -154,10 +168,16 @@ fn run(cli: Cli) -> Result<()> {
         }
         return Ok(());
     }
+    #[cfg(feature = "flash")]
+    if let Cmd::Flash { file, yes, dry_run } = cli.cmd {
+        return flash::run(cli.port.as_deref(), &flash::Options { file, yes, dry_run });
+    }
     let (dev, hello) = connect(&cli)?;
     let verbose = cli.verbose;
     match cli.cmd {
         Cmd::Ports { .. } => unreachable!(),
+        #[cfg(feature = "flash")]
+        Cmd::Flash { .. } => unreachable!(),
         Cmd::Status => print_status(&dev, &hello)?,
         Cmd::Monitor { duration } => monitor(dev, &cli.port, cli.timeout_ms, duration)?,
         Cmd::Pair { profile, timeout, label, passkey } => {

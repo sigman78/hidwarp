@@ -4,10 +4,16 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 
+[features]
+default = ["flash"]
+# `hidwarp flash`; the tray app uses the library without it
+flash = ["dep:espflash"]
+
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 crossterm = "0.29.0"
+espflash = { version = "4.7.0", default-features = false, features = ["serialport"], optional = true }
 serialport = { version = "4.10.1", default-features = false }
 
 [target."cfg(windows)".dependencies]

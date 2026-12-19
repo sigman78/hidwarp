@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.105"
-hidwarp = { path = "../cli" }
+hidwarp = { path = "../cli", default-features = false }
 
 [profile.release]
 # A panic anywhere must end the process: Windows then removes the keyboard hook, and the

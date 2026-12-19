@@ -19,6 +19,7 @@ Profiles are numbered **1–3** on the command line.
 
 | command | what it does |
 |---|---|
+| `flash [FILE] [-y] [--dry-run]` | writes a release's firmware (`.hex`) to the board, also the first time. Needs no ESP-IDF. Keeps pairings and settings. Without FILE it takes the `.hex` next to the program; `--dry-run` writes nothing |
 | `status` | device name/firmware, active profile, link state, connected host, host LEDs, active device errors, and a table of all profiles (identity, bonded host, label) |
 | `monitor [--duration S]` | streams events and firmware logs with timestamps |
 | `pair N [-t SECS] [-l LABEL] [--passkey CODE]` | opens the pairing window on profile N, which also makes it active, and guides you through pairing. When the host shows a 6-digit code, type it at the prompt. Ends when the host is READY |
