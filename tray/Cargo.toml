@@ -2,6 +2,7 @@
 name = "hidwarp-tray"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "Windows tray app: forwards the PC keyboard to BLE hosts through a HIDWarp device"
 
 [[bin]]
