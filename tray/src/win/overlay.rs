@@ -1,5 +1,6 @@
 //! Always-on-top, click-through indicator. While forwarding, a small pill at the top of the
-//! active monitor says where the keys go. On every switch it briefly shows a large banner.
+//! active monitor says where the keys go. On every switch it briefly shows a large banner,
+//! which can be set to stay in place of the pill.
 
 use std::cell::RefCell;
 use std::ptr::null_mut;

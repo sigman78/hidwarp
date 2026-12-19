@@ -55,7 +55,9 @@ are dropped together with the switch.
   (`→ Host 2 (laptop)`). It shows `connecting…` until the host is ready, and `CAPS` when the
   host's Caps Lock is on. It is click-through.
 * **Banner:** a large banner for about a second on every switch, in the lower part of the
-  screen (centred 1/6 of the height above the bottom edge).
+  screen (centred 1/6 of the height above the bottom edge). With **Keep banner while
+  forwarding** ticked in the menu, it stays until you return to local. It replaces the
+  indicator and shows the same states.
 
 **Keys map by position** (scan code → HID usage). The host's own keyboard layout decides
 what a key types, so choose the layout on the host. Media keys (volume, play/pause, next,
@@ -80,8 +82,8 @@ state comes back on return to local.
   4. The dialog reports the result. Pairing a profile that already has a host replaces it.
 * **Unpair ▸ Profile N…**: forgets the host after a confirmation. Also remove "HIDWarp" from
   that host's Bluetooth settings.
-* **Release port for the CLI**, **Start with Windows** (`HKCU\…\Run`), **Open log**,
-  **Exit**.
+* **Release port for the CLI**, **Start with Windows** (`HKCU\…\Run`),
+  **Keep banner while forwarding** (off by default; remembered), **Open log**, **Exit**.
 
 ## Safety
 
@@ -111,7 +113,7 @@ Injected input, such as the on-screen keyboard or remote-control tools, always s
 | what | where |
 |---|---|
 | log | `%LOCALAPPDATA%\hidwarp\tray.log` (rotated at 1 MB; menu → Open log) |
-| saved port, last profile | `HKCU\Software\hidwarp\tray` (`Port`, `LastProfile`) |
+| saved port, last profile, keep banner | `HKCU\Software\hidwarp\tray` (`Port`, `LastProfile`, `KeepBanner`) |
 | autostart | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `hidwarp-tray` |
 
 ## Test options

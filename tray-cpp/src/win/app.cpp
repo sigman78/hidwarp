@@ -26,6 +26,7 @@ enum : UINT {
     CMD_PAUSE = 130,
     CMD_AUTOSTART = 131,
     CMD_LOG = 132,
+    CMD_KEEP_BANNER = 133,
     CMD_EXIT = 199,
 };
 constexpr const char* USAGE =
@@ -125,6 +126,7 @@ struct App {
     bool secure = false, elevated_fg = false;  // last safety-check results (act on transitions)
     Mode shown_mode;
     bool flashing = false;
+    bool keep_banner = false;  // setting: while forwarding, show the banner all the time, not the pill
 
     NOTIFYICONDATAW nid() const { return {.cbSize = sizeof(NOTIFYICONDATAW), .hWnd = hwnd, .uID = 1}; }
 
@@ -206,7 +208,8 @@ struct App {
             Shell_NotifyIconW(NIM_MODIFY, &n);
         }
 
-        // overlay: a banner on every switch, then the pill while forwarding
+        // overlay: a banner on every switch, then the pill (or the banner, if it is set to
+        // stay) while forwarding
         if (m != shown_mode) {
             shown_mode = m;
             if (m.forwarding()) sys::set_setting_u32(L"LastProfile", m.profile);
@@ -220,11 +223,12 @@ struct App {
         }
         if (flashing) return;
         if (!m.forwarding()) return overlay::hide(overlay);
+        const char* to = keep_banner ? "Typing on" : "→";
         std::string text =
             elevated_fg ? "Admin window has focus: keys stay here"
-            : !ready    ? std::format("→ {} · connecting…", target_text(uint8_t(m.profile)))
-                        : std::format("→ {}{}", target_text(uint8_t(m.profile)), caps ? " · CAPS" : "");
-        overlay::show(overlay, text, overlay_color(m, ready && !elevated_fg), false);
+            : !ready    ? std::format("{} {} · connecting…", to, target_text(uint8_t(m.profile)))
+                        : std::format("{} {}{}", to, target_text(uint8_t(m.profile)), caps ? " · CAPS" : "");
+        overlay::show(overlay, text, overlay_color(m, ready && !elevated_fg), keep_banner);
     }
 
     void drain_ui() {
@@ -299,6 +303,8 @@ struct App {
         bool paused = snap && snap->conn.state == Conn::Paused;
         add(menu, MF_STRING | (paused ? MF_CHECKED : 0), CMD_PAUSE, "&Release port for the CLI");
         add(menu, MF_STRING | (sys::autostart() ? MF_CHECKED : 0), CMD_AUTOSTART, "Start with &Windows");
+        add(menu, MF_STRING | (keep_banner ? MF_CHECKED : 0), CMD_KEEP_BANNER,
+            "&Keep banner while forwarding");
         add(menu, MF_STRING, CMD_LOG, "Open &log");
         add(menu, MF_SEPARATOR, 0, "");
         add(menu, MF_STRING, CMD_EXIT, "E&xit");
@@ -342,6 +348,10 @@ void run_command(UINT cmd) {
     } else if (cmd == CMD_AUTOSTART) {
         if (!sys::set_autostart(!sys::autostart()))
             sys::message_box("Could not change the Windows startup entry.", MB_OK | MB_ICONERROR);
+    } else if (cmd == CMD_KEEP_BANNER) {
+        a.keep_banner = !a.keep_banner;
+        sys::set_setting_u32(L"KeepBanner", a.keep_banner);
+        a.refresh();
     } else if (cmd == CMD_LOG) {
         ShellExecuteW(a.hwnd, L"open", sys::log_path().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     } else if (cmd == CMD_EXIT) {
@@ -453,6 +463,7 @@ void run() {
     a.taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
     a.self_elevated = sys::self_elevated();
     a.no_block = args.no_block;
+    a.keep_banner = sys::setting_u32(L"KeepBanner").value_or(0) != 0;
     a.add_tray_icon();
     a.refresh();
     WTSRegisterSessionNotification(a.hwnd, NOTIFY_FOR_THIS_SESSION);

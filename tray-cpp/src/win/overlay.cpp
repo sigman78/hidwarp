@@ -1,5 +1,6 @@
 // While forwarding, a small pill at the top of the active monitor says where the keys go. On
-// every switch it briefly shows a large banner in the lower part of the screen.
+// every switch it briefly shows a large banner in the lower part of the screen,
+// which can be set to stay in place of the pill.
 #include "win.h"
 
 namespace {

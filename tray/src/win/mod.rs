@@ -61,6 +61,7 @@ const CMD_UNPAIR: usize = 120; // +profile
 const CMD_PAUSE: usize = 130;
 const CMD_AUTOSTART: usize = 131;
 const CMD_LOG: usize = 132;
+const CMD_KEEP_BANNER: usize = 133;
 const CMD_EXIT: usize = 199;
 
 const PBT_APMSUSPEND: usize = 4;
@@ -178,6 +179,8 @@ struct App {
     elevated_fg: bool,
     shown_mode: Mode,
     flash_until: Option<Instant>,
+    /// Setting: while forwarding, show the banner all the time instead of the pill.
+    keep_banner: bool,
     no_block: bool,
 }
 
@@ -262,6 +265,7 @@ fn run() -> Result<()> {
         elevated_fg: false,
         shown_mode: Mode::Local,
         flash_until: None,
+        keep_banner: sys::setting_u32("KeepBanner").unwrap_or(0) != 0,
         no_block: args.no_block,
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
@@ -484,7 +488,8 @@ impl App {
             unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) };
         }
 
-        // overlay: a banner on every switch, then the pill while forwarding
+        // overlay: a banner on every switch, then the pill (or the banner, if it
+        // is set to stay) while forwarding
         if mode != self.shown_mode {
             self.shown_mode = mode;
             if let Mode::Forward(p) = mode {
@@ -506,18 +511,19 @@ impl App {
         match mode {
             Mode::Local => overlay::hide(self.overlay),
             Mode::Forward(p) => {
+                let to = if self.keep_banner { "Typing on" } else { "→" };
                 let text = if self.elevated_fg {
                     "Admin window has focus: keys stay here".to_string()
                 } else if !ready {
-                    format!("→ {} · connecting…", self.target_text(p))
+                    format!("{to} {} · connecting…", self.target_text(p))
                 } else {
-                    format!("→ {}{}", self.target_text(p), if caps { " · CAPS" } else { "" })
+                    format!("{to} {}{}", self.target_text(p), if caps { " · CAPS" } else { "" })
                 };
                 overlay::show(
                     self.overlay,
                     &text,
                     self.overlay_color(mode, ready && !self.elevated_fg),
-                    false,
+                    self.keep_banner,
                 );
             }
         }
@@ -649,6 +655,12 @@ impl App {
                 CMD_AUTOSTART,
                 "Start with &Windows",
             );
+            add(
+                m,
+                MF_STRING | if self.keep_banner { MF_CHECKED } else { 0 },
+                CMD_KEEP_BANNER,
+                "&Keep banner while forwarding",
+            );
             add(m, MF_STRING, CMD_LOG, "Open &log");
             add(m, MF_SEPARATOR, 0, "");
             add(m, MF_STRING, CMD_EXIT, "E&xit");
@@ -732,6 +744,13 @@ fn run_command(hwnd: HWND, cmd: usize) {
             if !sys::set_autostart(on) {
                 message_box("Could not change the Windows startup entry.", MB_OK | MB_ICONERROR);
             }
+        }
+        CMD_KEEP_BANNER => {
+            with_app(|a| {
+                a.keep_banner = !a.keep_banner;
+                sys::set_setting_u32("KeepBanner", a.keep_banner as u32);
+                a.refresh();
+            });
         }
         CMD_LOG => {
             let (op, path) = (wide("open"), wide(&sys::log_path().display().to_string()));
