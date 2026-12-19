@@ -1,0 +1,117 @@
+# Builds the Windows programs and the firmware.
+# * Pushing a tag vX.Y.Z also creates a draft GitHub release with the files; publish it by hand.
+# * Starting it by hand (workflow_dispatch) only builds and keeps the files as artifacts.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        name: All parts carry the same version, and the tag matches it
+        run: |
+          fw=$(sed -nE 's/^set\(PROJECT_VER "(.*)"\)$/\1/p' firmware/CMakeLists.txt)
+          cli=$(sed -nE 's/^version = "(.*)"$/\1/p' cli/Cargo.toml | head -1)
+          tray=$(sed -nE 's/^version = "(.*)"$/\1/p' tray/Cargo.toml | head -1)
+          echo "firmware $fw, cli $cli, tray $tray, ref $GITHUB_REF"
+          [ -n "$fw" ] && [ "$fw" = "$cli" ] && [ "$fw" = "$tray" ]
+          if [ "$GITHUB_REF_TYPE" = tag ]; then [ "$GITHUB_REF_NAME" = "v$fw" ]; fi
+          echo "version=$fw" >> "$GITHUB_OUTPUT"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv
+      - run: make test UV=uv
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      # no Visual C++ runtime needed on the user's PC
+      RUSTFLAGS: -C target-feature=+crt-static
+      NAME: hidwarp-${{ needs.version.outputs.version }}-windows-x64
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --release --locked
+        working-directory: tray
+      - run: cargo build --release --locked
+        working-directory: tray
+      - run: cargo build --release --locked
+        working-directory: cli
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory $env:NAME, dist | Out-Null
+          Copy-Item tray/target/release/hidwarp-tray.exe, cli/target/release/hidwarp.exe $env:NAME
+          Compress-Archive $env:NAME "dist/$env:NAME.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  firmware:
+    needs: version
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.0.3
+    defaults:
+      run:
+        shell: bash
+    env:
+      NAME: hidwarp-${{ needs.version.outputs.version }}-esp32c6
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . "$IDF_PATH/export.sh"
+          mkdir dist
+          cd firmware
+          idf.py build
+          # everything in one image for a new board, and the app alone for an update
+          idf.py merge-bin -o "$GITHUB_WORKSPACE/dist/$NAME-full.bin"
+          cp build/hidwarp.bin "$GITHUB_WORKSPACE/dist/$NAME-update.bin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [version, test, windows, firmware]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS.txt
+          cat > ../notes.md <<NOTES
+          | file | what |
+          |---|---|
+          | \`hidwarp-$V-windows-x64.zip\` | \`hidwarp-tray.exe\` (the tray app) and \`hidwarp.exe\` (the command-line tool) |
+          | \`hidwarp-$V-esp32c6-full.bin\` | firmware for a new board, written at \`0x0\`. **Erases pairings and settings** |
+          | \`hidwarp-$V-esp32c6-update.bin\` | firmware update for a board that already runs HIDWarp, written at \`0x10000\`. Keeps pairings |
+
+          [How to install](https://github.com/$GH_REPO#install)
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "HIDWarp $V" --notes-file ../notes.md -- *

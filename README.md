@@ -41,7 +41,26 @@ installed on the hosts.
 | `host/` | the firmware core built natively: unit tests and a PTY simulator | [testing](docs/testing.md) |
 | `proto/` | protocol reference and shared test vectors | [protocol](docs/protocol.md) |
 
-## Quick start
+## Install
+
+Download the files from the [latest release](https://github.com/sigman78/hidwarp/releases/latest).
+
+1. **Flash the board** (ESP32-C6 with USB-C) using Espressif's
+   [esptool](https://docs.espressif.com/projects/esptool/): `pip install esptool`, then with
+   your port and the downloaded file:
+
+   ```powershell
+   # new board (erases pairings and settings)
+   python -m esptool --chip esp32c6 -p COM5 write-flash 0x0 hidwarp-0.1.0-esp32c6-full.bin
+   # update a board that already runs HIDWarp (keeps them)
+   python -m esptool --chip esp32c6 -p COM5 write-flash 0x10000 hidwarp-0.1.0-esp32c6-update.bin
+   ```
+
+2. **Start the tray app:** unzip the Windows file and run `hidwarp-tray.exe`. The programs are
+   not signed, so Windows may show a SmartScreen warning.
+3. **Pair a host:** right-click the tray icon → **Pair a host**. See [tray app](docs/tray.md).
+
+## Build from source
 
 Firmware and CLI on Linux ([setup](docs/setup.md)):
 
